@@ -1,0 +1,73 @@
+:root { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #f8f8f8; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
+#app {
+  position: fixed; inset: 0; user-select: none; -webkit-user-select: none; touch-action: none;
+  background: linear-gradient(#4aa8ee 0%, #8fd0f7 55%, #cfeaff 100%);
+}
+.game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.dim { color: #eef4ff; }
+
+.menu { height: 100%; display: grid; place-content: center; text-align: center; gap: 8px; padding: 16px; }
+.menu h1 { font-size: clamp(32px, 7vw, 64px); margin: 0; letter-spacing: -0.02em; }
+.cards { display: flex; gap: 16px; justify-content: center; margin-top: 24px; flex-wrap: wrap; }
+.card {
+  display: grid; gap: 6px; width: 260px; padding: 20px; text-align: left; cursor: pointer;
+  color: inherit; font: inherit; background: #0b1e3d66; border: 1px solid #ffffff60; border-radius: 14px;
+}
+.card:hover, .card:focus-visible { background: #ffffff22; border-color: #ff0068; outline: none; }
+.card span { color: #dce8ff; font-size: 14px; }
+
+.hud { position: absolute; inset: 0; pointer-events: none; padding: 16px; display: flex; flex-direction: column; }
+.hud-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-weight: 600; text-shadow: 0 1px 3px #0009, 0 0 8px #0005; }
+.hud-stats { display: flex; gap: 18px; }
+.hud-center { margin: auto; text-align: center; text-shadow: 0 2px 4px #0009, 0 2px 14px #0007; }
+.hud-center h1 { margin: 0 0 6px; font-size: clamp(28px, 5vw, 48px); }
+.hud-center p { margin: 4px 0; font-size: 18px; }
+.hud-hint { text-align: center; font-size: 13px; color: #d0d0e0; opacity: .8; }
+.touch { display: none; justify-content: space-between; align-items: flex-end; pointer-events: auto; margin-bottom: 8px; }
+.touch button {
+  width: 76px; height: 76px; margin-right: 10px; font-size: 26px; color: #fff; cursor: pointer;
+  background: #ffffff22; border: 1px solid #ffffff55; border-radius: 50%; touch-action: none;
+}
+.touch .jump { width: 110px; font-size: 16px; border-radius: 38px; margin: 0; background: #ff006888; }
+@media (pointer: coarse) { .touch { display: flex; } .hud-hint { display: none; } }
+.mute { pointer-events: auto; cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 6px; background: #ffffff18; border: 1px solid #ffffff40; border-radius: 8px; color: inherit; }
+.hud-score { display: flex; flex-direction: column; line-height: 1; }
+.hud-score span { font-size: clamp(40px, 7vw, 64px); font-weight: 800; letter-spacing: -0.03em; }
+.hud-score small { font-size: 13px; color: #d0d0e0; margin-top: 2px; }
+.hud-stats { align-items: center; }
+.menu h1 { text-shadow: 0 2px 10px #0007; }
+.hud-hint { text-shadow: 0 1px 3px #000a; color: #fff; }
+.hud-score { text-shadow: 0 2px 4px #0008, 0 0 12px #0006; }
+
+/* monedas y tienda */
+.coin { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -0.12em; margin-right: 0.3em;
+  background: radial-gradient(circle at 35% 30%, #fff3a8, #ffc928 55%, #d99a00); box-shadow: inset 0 0 0 0.12em #b57d00; }
+.coins { display: inline-flex; align-items: baseline; gap: 6px; justify-content: center; font-size: 22px; margin-top: 22px;
+  text-shadow: 0 1px 3px #0008; }
+.coins strong { font-size: 30px; }
+.coins small { color: #eef4ff; font-size: 14px; }
+.shop-btn { justify-self: center; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 22px 8px 14px;
+  cursor: pointer; color: #fff; font: 700 20px/1 inherit; letter-spacing: 0.06em; text-transform: uppercase;
+  background: #0b1e3d66; border: 1px solid #ffffff60; border-radius: 14px; }
+.shop-btn:hover, .shop-btn:focus-visible { background: #0b1e3d99; border-color: #ff0068; outline: none; }
+
+.shop { height: 100%; overflow-y: auto; padding: 16px clamp(16px, 4vw, 48px) 32px; touch-action: pan-y; }
+.shop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.shop-head h1 { margin: 0; font-size: clamp(30px, 5vw, 48px); text-shadow: 0 2px 10px #0007; }
+.shop-head .coins { margin: 0; }
+.back, .shop-card button { font: inherit; color: #fff; cursor: pointer; border-radius: 10px; border: 1px solid #ffffff60; background: #0b1e3d66; padding: 8px 14px; }
+.back:hover, .shop-card button:enabled:hover { border-color: #ff0068; }
+.shop-msg { min-height: 26px; margin: 10px 0; text-align: center; font-weight: 600; text-shadow: 0 1px 3px #0009; }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; max-width: 1100px; margin: 0 auto; }
+.shop-card { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 12px; background: #0b1e3d66;
+  border: 1px solid #ffffff40; border-radius: 14px; }
+.shop-card.on { border-color: #ff0068; }
+.shop-card .shop-img { width: 100%; aspect-ratio: 360 / 250; background: #ffffff30; border-radius: 10px; overflow: hidden; }
+.shop-card img { width: 100%; height: 100%; display: block; }
+.shop-card .price { font-weight: 700; font-size: 18px; }
+.shop-card button { width: 100%; font-weight: 700; }
+.shop-card button.buy { background: #ff0068; border-color: #ff0068; }
+.shop-card button:disabled { opacity: 0.6; cursor: not-allowed; }
+.hud-stats .coin { margin-right: 0.25em; }

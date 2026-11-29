@@ -1,0 +1,147 @@
+// Sonido sintetizado con Web Audio: sin archivos. El AudioContext se crea en el primer gesto del usuario.
+export function createAudio() {
+  let ctx = null;
+  let master = null;
+  let musicGain = null;
+  let muted = false;
+  let musicTimer = 0;
+  let nextNote = 0;
+  let step = 0;
+
+  function ensure() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = muted ? 0 : 0.6;
+      master.connect(ctx.destination);
+      musicGain = ctx.createGain();
+      musicGain.gain.value = 0.16;
+      musicGain.connect(master);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return true;
+  }
+
+  function tone({ type = 'square', from, to = from, dur = 0.15, vol = 0.3, delay = 0, dest }) {
+    const t0 = ctx.currentTime + delay;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(from, t0);
+    o.frequency.exponentialRampToValueAtTime(Math.max(to, 1), t0 + dur);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g).connect(dest || master);
+    o.start(t0);
+    o.stop(t0 + dur + 0.02);
+  }
+
+  function noise({ dur = 0.1, vol = 0.3, freq = 800, delay = 0 }) {
+    const t0 = ctx.currentTime + delay;
+    const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    src.connect(f).connect(g).connect(master);
+    src.start(t0);
+  }
+
+  // "guau": diente de sierra con barrido de tono, pasado por un filtro que se abre
+  function bark(delay = 0, pitch = 1) {
+    const t0 = ctx.currentTime + delay;
+    const o = ctx.createOscillator();
+    const f = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(330 * pitch, t0);
+    o.frequency.exponentialRampToValueAtTime(170 * pitch, t0 + 0.16);
+    f.type = 'bandpass';
+    f.Q.value = 4;
+    f.frequency.setValueAtTime(600, t0);
+    f.frequency.exponentialRampToValueAtTime(1400, t0 + 0.08);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.2);
+    o.connect(f).connect(g).connect(master);
+    o.start(t0);
+    o.stop(t0 + 0.22);
+  }
+
+  // música: bajo + melodía corta en loop, agendada con adelanto
+  const BASS = [110, 110, 165, 110, 147, 147, 196, 147];
+  const MEL = [440, 0, 523, 440, 659, 0, 587, 523, 440, 0, 523, 587, 659, 587, 523, 0];
+  const TEMPO = 0.2;
+  function scheduleMusic() {
+    while (nextNote < ctx.currentTime + 0.5) {
+      const d = Math.max(0, nextNote - ctx.currentTime);
+      if (step % 2 === 0) {
+        tone({ type: 'triangle', from: BASS[(step / 2) % BASS.length], dur: TEMPO * 1.8, vol: 0.5, delay: d, dest: musicGain });
+      }
+      const m = MEL[step % MEL.length];
+      if (m) tone({ type: 'square', from: m, dur: TEMPO * 0.8, vol: 0.18, delay: d, dest: musicGain });
+      step++;
+      nextNote += TEMPO;
+    }
+  }
+
+  const sfx = {
+    jump: () => tone({ type: 'square', from: 280, to: 640, dur: 0.16, vol: 0.2 }),
+    land: () => {
+      noise({ dur: 0.09, vol: 0.5, freq: 500 });
+      tone({ type: 'sine', from: 140, to: 70, dur: 0.1, vol: 0.4 });
+    },
+    bone: () => {
+      tone({ type: 'square', from: 880, dur: 0.07, vol: 0.18 });
+      tone({ type: 'square', from: 1320, dur: 0.14, vol: 0.18, delay: 0.07 });
+    },
+    step: () => noise({ dur: 0.03, vol: 0.12, freq: 1800 }),
+    // al caerse: tres ladridos, cada vez más lastimeros
+    fall: () => [0, 0.32, 0.64].forEach((d, i) => bark(d, 1 - i * 0.08)),
+    record: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ type: 'square', from: f, dur: 0.18, vol: 0.2, delay: 0.9 + i * 0.1 })),
+    gameover: () => [392, 330, 262, 196].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.3, vol: 0.4, delay: i * 0.25 })),
+    win: () => {
+      [523, 659, 784, 1047].forEach((f, i) => tone({ type: 'square', from: f, dur: 0.2, vol: 0.2, delay: i * 0.12 }));
+      bark(0.55);
+      bark(0.8, 1.15);
+    },
+  };
+
+  return {
+    // llamar desde un gesto del usuario (tecla / toque)
+    unlock: ensure,
+    play(name) {
+      if (muted || !ensure()) return;
+      sfx[name]?.();
+    },
+    startMusic() {
+      if (!ensure() || musicTimer) return;
+      nextNote = ctx.currentTime + 0.05;
+      musicTimer = setInterval(scheduleMusic, 120);
+    },
+    stopMusic() {
+      clearInterval(musicTimer);
+      musicTimer = 0;
+    },
+    toggleMute() {
+      muted = !muted;
+      if (master) master.gain.value = muted ? 0 : 0.6;
+      return muted;
+    },
+    isMuted: () => muted,
+    dispose() {
+      clearInterval(musicTimer);
+      musicTimer = 0;
+      ctx?.close();
+      ctx = null;
+    },
+  };
+}
