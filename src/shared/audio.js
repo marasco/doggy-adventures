@@ -1,5 +1,21 @@
 // Sonido sintetizado con Web Audio: sin archivos. El AudioContext se crea en el primer gesto del usuario.
-export function createAudio() {
+const TRACKS = {
+  // ciudad: tranquila
+  city: {
+    tempo: 0.2,
+    bass: [110, 110, 165, 110, 147, 147, 196, 147],
+    mel: [440, 0, 523, 440, 659, 0, 587, 523, 440, 0, 523, 587, 659, 587, 523, 0],
+  },
+  // cuerda floja: marcha de circo, más rápida
+  rope: {
+    tempo: 0.15,
+    bass: [131, 196, 131, 196, 147, 220, 196, 196],
+    mel: [523, 0, 523, 659, 784, 0, 784, 659, 587, 0, 587, 698, 880, 0, 784, 0],
+  },
+};
+
+// track: 'city' | 'rope'
+export function createAudio(track = 'city') {
   let ctx = null;
   let master = null;
   let musicGain = null;
@@ -77,9 +93,7 @@ export function createAudio() {
   }
 
   // música: bajo + melodía corta en loop, agendada con adelanto
-  const BASS = [110, 110, 165, 110, 147, 147, 196, 147];
-  const MEL = [440, 0, 523, 440, 659, 0, 587, 523, 440, 0, 523, 587, 659, 587, 523, 0];
-  const TEMPO = 0.2;
+  const { bass: BASS, mel: MEL, tempo: TEMPO } = TRACKS[track] || TRACKS.city;
   function scheduleMusic() {
     while (nextNote < ctx.currentTime + 0.5) {
       const d = Math.max(0, nextNote - ctx.currentTime);
@@ -98,6 +112,15 @@ export function createAudio() {
     land: () => {
       noise({ dur: 0.09, vol: 0.5, freq: 500 });
       tone({ type: 'sine', from: 140, to: 70, dur: 0.1, vol: 0.4 });
+    },
+    coin: () => {
+      tone({ type: 'square', from: 988, dur: 0.06, vol: 0.18 });
+      tone({ type: 'square', from: 1319, dur: 0.16, vol: 0.18, delay: 0.06 });
+    },
+    // miau: sube y baja
+    meow: () => {
+      tone({ type: 'triangle', from: 500, to: 950, dur: 0.14, vol: 0.3 });
+      tone({ type: 'triangle', from: 950, to: 430, dur: 0.24, vol: 0.3, delay: 0.14 });
     },
     bone: () => {
       tone({ type: 'square', from: 880, dur: 0.07, vol: 0.18 });

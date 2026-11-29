@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { angleAt } from './physics.js';
+import { createSky } from '../../shared/sky.js';
 
 const DEPTH = 6; // profundidad de cada edificio
 const ZC = -1; // centro en z (el perro corre en z = 0.5)
@@ -137,7 +138,6 @@ function disposeGroup(group) {
   });
 }
 
-const CLOUD_SPAN = 420;
 const SKY_SPAN = 320; // el skyline de fondo se repite cada tanto, siguiendo a la cámara
 
 export function buildWorld(scene) {
@@ -184,35 +184,8 @@ export function buildWorld(scene) {
     skyline.push(m);
   }
 
-  // sol y nubes (siguen a la cámara en x; las nubes se desplazan despacio)
-  const sky = new THREE.Group();
-  const sunDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(8, 32),
-    new THREE.MeshBasicMaterial({ color: 0xfffbe0, fog: false }),
-  );
-  const sunGlow = new THREE.Mesh(
-    new THREE.CircleGeometry(16, 32),
-    new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.35, fog: false }),
-  );
-  sunDisc.position.set(45, 62, -170);
-  sunGlow.position.set(45, 62, -171);
-  sky.add(sunGlow, sunDisc);
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
-  const cloudGeo = new THREE.SphereGeometry(1, 12, 8);
-  const clouds = [];
-  for (let i = 0; i < 9; i++) {
-    const c = new THREE.Group();
-    for (let k = 0; k < 4; k++) {
-      const p = new THREE.Mesh(cloudGeo, cloudMat);
-      p.position.set((k - 1.5) * 6 + rng() * 3, rng() * 3, 0);
-      p.scale.set(6 + rng() * 4, 3 + rng() * 2, 2);
-      c.add(p);
-    }
-    c.position.set(0, 35 + rng() * 55, -165 - rng() * 10);
-    sky.add(c);
-    clouds.push({ group: c, base: (i / 9) * CLOUD_SPAN - CLOUD_SPAN / 2, speed: 1.5 + rng() * 2 });
-  }
-  scene.add(sky);
+  const skyDome = createSky(rng);
+  scene.add(skyDome.group);
 
   // ---- nivel actual: edificios y huesos creados y descartados al vuelo ----
   let level = null;
@@ -281,12 +254,7 @@ export function buildWorld(scene) {
       }
 
       street.position.x = camX;
-      sky.position.x = camX * 0.97;
-      for (const c of clouds) {
-        let x = c.base + time * c.speed;
-        x = ((((x + CLOUD_SPAN / 2) % CLOUD_SPAN) + CLOUD_SPAN) % CLOUD_SPAN) - CLOUD_SPAN / 2;
-        c.group.position.x = x;
-      }
+      skyDome.update(camX, time);
       for (const m of skyline) {
         while (m.position.x < camX - SKY_SPAN / 2) m.position.x += SKY_SPAN;
         while (m.position.x > camX + SKY_SPAN / 2) m.position.x -= SKY_SPAN;

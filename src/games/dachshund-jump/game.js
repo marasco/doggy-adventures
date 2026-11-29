@@ -3,27 +3,13 @@ import { createDachshund } from './dachshund.js';
 import { createEndlessLevel } from './endless.js';
 import { buildWorld } from './city.js';
 import { angleAt, createDog, placeOn, stepDog } from './physics.js';
-import { createAudio } from './audio.js';
+import { createAudio } from '../../shared/audio.js';
+import { loadBest, saveBest } from '../../shared/record.js';
 import { store } from '../../shared/store.js';
 
 const STEP = 1 / 120;
 const DOG_Z = 0.5;
 const BEST_KEY = 'doggy-adventures:dachshund-jump:best';
-
-function loadBest() {
-  try {
-    return Number(localStorage.getItem(BEST_KEY)) || 0;
-  } catch {
-    return 0;
-  }
-}
-function saveBest(n) {
-  try {
-    localStorage.setItem(BEST_KEY, String(n));
-  } catch {
-    /* sin almacenamiento: el récord dura lo que dure la pestaña */
-  }
-}
 
 export function start(container, { exit }) {
   let level = createEndlessLevel();
@@ -68,7 +54,7 @@ export function start(container, { exit }) {
   let state = 'ready'; // ready | playing | dead
   let deadTimer = 0;
   let score = 0; // huesos de esta carrera
-  let best = loadBest(); // récord guardado
+  let best = loadBest(BEST_KEY); // récord guardado
   let newRecord = false; // ¿esta carrera lo rompió?
   let raf = 0;
   let stepTimer = 0;
@@ -81,7 +67,7 @@ export function start(container, { exit }) {
   function commitRecord() {
     if (score > best) {
       best = score;
-      saveBest(best);
+      saveBest(BEST_KEY, best);
       return true;
     }
     return false;

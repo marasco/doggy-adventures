@@ -1,6 +1,7 @@
 // Registro de juegos. Para sumar uno: carpeta nueva en src/games/ que exporte start(container, { exit })
 // (devuelve { dispose }) y una entrada acá.
 import { start as dachshundJump } from './dachshund-jump/game.js';
+import { start as catRope } from './cat-rope/game.js';
 
 export const games = [
   {
@@ -8,5 +9,11 @@ export const games = [
     title: 'Salchicha en la ciudad',
     blurb: 'Saltá entre edificios que se tambalean.',
     start: dachshundJump,
+  },
+  {
+    id: 'cat-rope',
+    title: 'Cuerda floja',
+    blurb: 'Corré por una soga y saltá a los gatos.',
+    start: catRope,
   },
 ];
