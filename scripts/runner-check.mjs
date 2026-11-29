@@ -41,11 +41,36 @@ for (const jitter of [0.05, 0.1, 0.15, 0.25]) {
   console.log(`error ±${jitter}s: promedio ${avg.toFixed(1)} gatos, mediana ${scores[15]}, mejor ${scores[29]}, peor ${scores[0]}`);
 }
 
-// dejar de saltar: el primer gato mata
+// sin saltar: tropezás con cada gato y el gato gordo te alcanza
 const idle = createRun(3);
-let hit = false;
-while (!idle.dead && idle.t < 60) hit = stepRun(idle, {}, DT).includes('hit') || hit;
-check('sin saltar, te alcanza un gato', hit && idle.score === 0);
+let stumbles = 0, caught = false;
+while (!idle.dead && idle.t < 120) {
+  const ev = stepRun(idle, {}, DT);
+  stumbles += ev.filter((e) => e === 'stumble').length;
+  caught = caught || ev.includes('caught');
+}
+check(`sin saltar: ${stumbles} tropezones y te alcanza el gato gordo (a los ${idle.t.toFixed(1)} s)`, caught && stumbles >= 2 && stumbles <= 6 && idle.score === 0);
+
+// un tropezón solo NO mata, y la distancia se recupera de a poco
+{
+  const run = createRun(5);
+  let minGap = run.gap, stumbled = 0;
+  const air = (2 * CFG.jump) / CFG.gravity;
+  while (!run.dead && run.t < 90) {
+    const next = run.cats.find((c) => !c.done);
+    let jump = false;
+    if (next && run.grounded && next.group !== 0) { // no salta el primer grupo: tropieza a propósito
+      const grp = run.cats.filter((c) => c.group === next.group);
+      const center = (grp[0].x + grp[grp.length - 1].x) / 2;
+      if (center - run.x <= (run.speed + next.speed) * (air / 2)) jump = true;
+    }
+    const ev = stepRun(run, { jumpPressed: jump }, DT);
+    stumbled += ev.filter((e) => e === 'stumble').length;
+    minGap = Math.min(minGap, run.gap);
+  }
+  check(`un tropezón no mata (distancia mínima ${minGap.toFixed(1)}, tropezones ${stumbled})`, !run.dead && stumbled >= 1 && minGap > CFG.catchGap + 2);
+  check(`y la distancia se recupera (${run.gap.toFixed(1)} a los 90 s)`, run.gap > minGap + 3);
+}
 
 // cada gato saltado da exactamente un 'coin'
 const run = createRun(4);

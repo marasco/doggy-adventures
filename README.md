@@ -23,10 +23,12 @@ En celular hay botones táctiles.
 
 ## Juego 2 — Cuerda floja
 El perro corre solo por una soga muy alta y le vienen gatos de frente (de a uno, de a dos o de a tres).
-ESPACIO / ↑ / W (o tocar la pantalla) para saltar. Cada gato saltado = 1 punto y 1 moneda; si te agarra uno
-te caés y empezás de nuevo (resurrecciones infinitas); récord propio en `localStorage`.
+ESPACIO / ↑ / W (o tocar la pantalla) para saltar. Cada gato saltado = 1 punto y 1 moneda.
+Un **gato gordo** te persigue desde atrás: si chocás un gato tropezás (frenás y el gordo se acerca) y, si te
+alcanza, te caés y empezás de nuevo (resurrecciones infinitas). La distancia se recupera de a poco; la barra
+de peligro (arriba a la derecha) avisa. Récord propio en `localStorage`.
 
-- `runner.js` — lógica pura (sin three): velocidad creciente, generador de gatos, colisiones.
+- `runner.js` — lógica pura (sin three): velocidad creciente, generador de gatos, tropezones y gato gordo (`gap`).
 - `cats.js` — modelo del gato; `world.js` — soga, postes, banderines y ciudad abajo; `game.js` — bucle y HUD.
 
 ## Compartido (`src/shared/`)

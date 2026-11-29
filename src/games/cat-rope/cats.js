@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-// Gato hecho con primitivas, mira hacia -x (viene hacia el perro). Origen = patas sobre la soga.
+// Gato hecho con primitivas. Por defecto mira hacia -x (viene hacia el perro); con `chaser` mira a +x
+// y es el gato gordo que persigue al perro desde atrás. Origen = patas sobre la soga.
 const COLORS = [0x3a3a44, 0xe58a3c, 0xb8b8c2, 0xf1ead8, 0x8a6b4a]; // negro, naranja, gris, crema, marrón
 
 const geo = {
@@ -18,12 +19,12 @@ const mat = (color) => {
   return matCache.get(color);
 };
 
-export function createCat(colorIndex = 0) {
+export function createCat(colorIndex = 0, { fat = false } = {}) {
   const fur = mat(COLORS[colorIndex % COLORS.length]);
   const root = new THREE.Group();
   const model = new THREE.Group();
-  model.rotation.y = Math.PI; // construido mirando a +x, se da vuelta para mirar a -x
-  model.scale.setScalar(1.2);
+  model.rotation.y = fat ? 0 : Math.PI; // construido mirando a +x; los gatos comunes se dan vuelta para mirar a -x
+  model.scale.setScalar(fat ? 2.1 : 1.2);
   root.add(model);
 
   const put = (g, parent, material, x, y, z) => {
@@ -35,6 +36,7 @@ export function createCat(colorIndex = 0) {
 
   const body = put(geo.body, model, fur, 0, 0.5, 0);
   body.rotation.z = Math.PI / 2;
+  if (fat) body.scale.set(1.7, 1, 1.7); // panzón
   const head = new THREE.Group();
   head.position.set(0.52, 0.7, 0);
   model.add(head);
@@ -45,6 +47,13 @@ export function createCat(colorIndex = 0) {
     put(geo.eye, head, mat(0x7bd35a), 0.17, 0.04, z * 0.75);
   }
   put(geo.nose, head, mat(0xff9fb5), 0.21, -0.03, 0);
+  if (fat) {
+    // cascabel en el cuello
+    put(geo.eye, head, mat(0xffd23f), -0.05, -0.2, 0).scale.setScalar(2.2);
+    // barriga clara
+    const belly = put(geo.head, model, mat(0xf6e2c4), 0, 0.42, 0.14);
+    belly.scale.set(1.7, 1.15, 1.0);
+  }
 
   const tail = new THREE.Group();
   tail.position.set(-0.5, 0.55, 0);

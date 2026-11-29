@@ -3,7 +3,7 @@ import { createDachshund } from '../dachshund-jump/dachshund.js';
 import { createAudio } from '../../shared/audio.js';
 import { loadBest, saveBest } from '../../shared/record.js';
 import { store } from '../../shared/store.js';
-import { createRun, stepRun } from './runner.js';
+import { CFG, createRun, stepRun } from './runner.js';
 import { createCat } from './cats.js';
 import { buildRopeWorld } from './world.js';
 
@@ -23,6 +23,8 @@ export function start(container, { exit }) {
   const world = buildRopeWorld(scene);
   const dachshund = createDachshund(store.equipped());
   scene.add(dachshund.root);
+  const chaser = createCat(1, { fat: true }); // el gato gordo que te persigue
+  scene.add(chaser.root);
   const audio = createAudio('rope');
 
   // ---------- HUD ----------
@@ -36,6 +38,7 @@ export function start(container, { exit }) {
         <button class="mute" data-mute title="Sonido (M)">🔊</button>
       </div>
     </div>
+    <div class="danger"><span>😾 Gato gordo</span><i><b data-danger></b></i></div>
     <div class="hud-center" data-msg></div>
     <div class="touch">
       <div></div>
@@ -141,7 +144,8 @@ export function start(container, { exit }) {
       else if (ev === 'coin') {
         store.addCoins(1); // cada gato saltado es también una moneda para la tienda
         audio.play('coin');
-      } else if (ev === 'hit') die();
+      } else if (ev === 'stumble') audio.play('yelp'); // chocaste un gato: el gordo se acerca
+      else if (ev === 'caught') die();
     }
     if (state === 'playing' && run.grounded) {
       stepTimer -= STEP;
@@ -189,7 +193,13 @@ export function start(container, { exit }) {
     const dead = state === 'dead';
     const y = dead ? fall.y : run.y;
     dachshund.root.position.set(run.x, y, 0);
-    dachshund.root.rotation.z = dead ? fall.spin : run.grounded ? 0 : Math.max(-0.4, Math.min(0.4, run.vy * 0.03));
+    const wobble = Math.sin(t * 45) * 0.18 * (run.stun / CFG.stunTime); // tropezón
+    dachshund.root.rotation.z = dead
+      ? fall.spin
+      : (run.grounded ? 0 : Math.max(-0.4, Math.min(0.4, run.vy * 0.03))) + wobble;
+    dachshund.root.visible = dead || !(run.invuln > 0 && Math.floor(t * 20) % 2 === 0); // parpadea tras tropezar
+    chaser.root.position.set(run.x - run.gap, 0, 0);
+    chaser.update(dead ? 0 : dt, t, 14);
     dachshund.update(dt, {
       dir: 1,
       speed: state === 'playing' ? 8 : 0,
@@ -212,6 +222,10 @@ export function start(container, { exit }) {
   let lastHud = '';
   function updateHud() {
     const shownBest = Math.max(best, run.score);
+    // barra de peligro: llena = el gato gordo casi te alcanza
+    const danger = Math.max(0, Math.min(1, 1 - (run.gap - CFG.catchGap) / (CFG.maxGap - CFG.catchGap)));
+    $('[data-danger]').style.width = `${Math.round(danger * 100)}%`;
+    hud.classList.toggle('alert', state === 'playing' && run.gap < 5);
     const sig = `${state}|${run.score}|${shownBest}|${newRecord}|${store.coins()}`;
     if (sig === lastHud) return;
     lastHud = sig;
@@ -222,10 +236,10 @@ export function start(container, { exit }) {
     if (state === 'ready') {
       msg = `<h1>Cuerda floja</h1>
         <p>Corré por la soga y saltá a los gatos.</p>
-        <p class="dim">Cada gato esquivado es un punto y una moneda. Si te agarra uno, empezás de nuevo${best ? ` (récord: ${best})` : ''}.</p>
+        <p class="dim">Cada gato esquivado es un punto y una moneda. Si chocás uno, tropezás y el gato gordo que te persigue se acerca. Si te alcanza, empezás de nuevo${best ? ` (récord: ${best})` : ''}.</p>
         <p class="dim">Apretá ESPACIO para empezar</p>`;
     } else if (state === 'dead') {
-      msg = `<h1>${newRecord ? '¡Nuevo récord!' : '¡Te agarró un gato!'}</h1>
+      msg = `<h1>${newRecord ? '¡Nuevo récord!' : '¡Te alcanzó el gato gordo!'}</h1>
         <p>${run.score} ${run.score === 1 ? 'gato saltado' : 'gatos saltados'} · récord ${best}</p>
         <p class="dim">Volvés al comienzo…</p>`;
     }

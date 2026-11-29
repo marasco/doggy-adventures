@@ -71,3 +71,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
 .shop-card button.buy { background: #ff0068; border-color: #ff0068; }
 .shop-card button:disabled { opacity: 0.6; cursor: not-allowed; }
 .hud-stats .coin { margin-right: 0.25em; }
+
+/* gato gordo: barra de peligro */
+.danger { position: absolute; right: 16px; top: 96px; display: flex; flex-direction: column; gap: 4px; width: 150px;
+  font-size: 13px; font-weight: 700; text-shadow: 0 1px 3px #0009; }
+.danger i { display: block; height: 10px; border-radius: 6px; background: #00000055; border: 1px solid #ffffff70; overflow: hidden; }
+.danger b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6fd96f, #ffd23f 55%, #ff3b3b); transition: width 0.2s; }
+.hud.alert { box-shadow: inset 0 0 110px #ff2a2a99; animation: pulse 0.5s ease-in-out infinite alternate; }
+@keyframes pulse { from { box-shadow: inset 0 0 70px #ff2a2a55; } to { box-shadow: inset 0 0 130px #ff2a2aaa; } }

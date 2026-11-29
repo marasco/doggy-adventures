@@ -117,6 +117,11 @@ export function createAudio(track = 'city') {
       tone({ type: 'square', from: 988, dur: 0.06, vol: 0.18 });
       tone({ type: 'square', from: 1319, dur: 0.16, vol: 0.18, delay: 0.06 });
     },
+    // quejido corto al tropezar
+    yelp: () => {
+      tone({ type: 'sawtooth', from: 800, to: 380, dur: 0.14, vol: 0.28 });
+      noise({ dur: 0.08, vol: 0.3, freq: 700 });
+    },
     // miau: sube y baja
     meow: () => {
       tone({ type: 'triangle', from: 500, to: 950, dur: 0.14, vol: 0.3 });

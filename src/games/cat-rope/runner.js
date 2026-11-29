@@ -1,6 +1,8 @@
 // Lógica pura de "Cuerda floja" (sin three, se prueba desde Node).
 // El perro corre solo hacia +x sobre una soga (y = 0). Los gatos vienen caminando hacia él (-x).
-// Saltar un gato = +1 punto (y +1 moneda, en game.js). Tocar un gato = caída; se resucita desde el comienzo.
+// Saltar un gato = +1 punto (y +1 moneda, en game.js).
+// Un gato gordo persigue al perro desde atrás (`gap` = distancia que los separa). Tocar un gato lo hace
+// tropezar: frena, rebota hacia atrás y el gordo se acerca. Si lo alcanza, se cae y se resucita desde el comienzo.
 
 export const CFG = {
   gravity: 36,
@@ -13,6 +15,15 @@ export const CFG = {
   catHeight: 1.1,
   spawnAhead: 42, // los gatos nacen tan lejos adelante (fuera de pantalla)
   cleanup: 20, // y se descartan tan atrás
+  // gato gordo perseguidor
+  startGap: 10, // distancia inicial detrás del perro (fuera de pantalla)
+  maxGap: 11,
+  catchGap: 1.0, // si la distancia llega acá, te alcanzó
+  chaserFactor: 0.97, // corre al 97 % de tu velocidad: de a poco recuperás distancia
+  stunTime: 0.7, // al tropezar frenás y volvés a acelerar durante este tiempo
+  stunSlow: 0.55, // pérdida máxima de velocidad al tropezar
+  knock: 4.2, // el tropezón te hace perder esta distancia de golpe
+  invuln: 0.9, // sin poder tropezar de nuevo (para no chocar todo un grupo de gatos)
 };
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -34,7 +45,11 @@ export function createRun(seed = (Math.random() * 2 ** 31) | 0) {
     vy: 0,
     grounded: true,
     jumpBuf: 0,
-    speed: CFG.speedMin,
+    speed: CFG.speedMin, // velocidad real (frenada si tropezás)
+    base: CFG.speedMin, // velocidad sin frenar
+    gap: CFG.startGap, // distancia del gato gordo que te persigue
+    stun: 0,
+    invuln: 0,
     cats: [], // { id, x, speed, group, color, done }
     nextX: 26, // dónde nace el próximo grupo de gatos
     nextId: 0,
@@ -51,8 +66,8 @@ export const progress = (run) => 1 - Math.exp(-run.x / CFG.speedRamp);
 function spawn(run) {
   const p = progress(run);
   const r = run.rng();
-  const pTriple = lerp(0, 0.15, p);
-  const pDouble = lerp(0.05, 0.4, p);
+  const pTriple = lerp(0.03, 0.22, p);
+  const pDouble = lerp(0.12, 0.45, p);
   const n = r < pTriple ? 3 : r < pTriple + pDouble ? 2 : 1;
   const sep = n === 3 ? 1.7 : 1.8;
   const catSpeed = lerp(2.5, 5, p);
@@ -63,17 +78,21 @@ function spawn(run) {
   }
   // el próximo grupo llega tantos segundos después como pide la dificultad (siempre alcanza para caer y volver a saltar)
   const rel = lerp(CFG.speedMin, CFG.speedMax, p) + catSpeed;
-  const seconds = lerp(1.7, 0.95, p) + run.rng() * lerp(1.4, 0.4, p);
+  const seconds = lerp(1.15, 0.9, p) + run.rng() * lerp(0.95, 0.3, p);
   run.nextX += (n - 1) * sep + rel * seconds;
 }
 
-// input: { jumpPressed }. Devuelve eventos: 'jump', 'land', 'coin', 'hit'.
+// input: { jumpPressed }. Devuelve eventos: 'jump', 'land', 'coin', 'stumble', 'caught'.
 export function stepRun(run, input, dt) {
   const events = [];
   if (run.dead) return events;
   run.t += dt;
-  run.speed = lerp(CFG.speedMin, CFG.speedMax, progress(run));
+  run.stun = Math.max(0, run.stun - dt);
+  run.invuln = Math.max(0, run.invuln - dt);
+  run.base = lerp(CFG.speedMin, CFG.speedMax, progress(run));
+  run.speed = run.base * (1 - CFG.stunSlow * (run.stun / CFG.stunTime));
   run.x += run.speed * dt;
+  run.gap = Math.min(CFG.maxGap, run.gap + (run.speed - run.base * CFG.chaserFactor) * dt);
 
   run.jumpBuf = input.jumpPressed ? 0.12 : Math.max(0, run.jumpBuf - dt);
   if (run.grounded && run.jumpBuf > 0) {
@@ -99,16 +118,25 @@ export function stepRun(run, input, dt) {
     c.x -= c.speed * dt;
     if (c.done) continue;
     if (Math.abs(c.x - run.x) < CFG.dogHalf + CFG.catHalf && run.y < CFG.catHeight - 0.05) {
-      run.dead = true;
-      c.hit = true;
-      events.push('hit');
-      break;
+      c.done = true; // lo atravesó a ras de la soga: no cuenta como salto
+      if (run.invuln <= 0) {
+        c.hit = true;
+        run.stun = CFG.stunTime;
+        run.invuln = CFG.invuln;
+        run.gap -= CFG.knock;
+        events.push('stumble');
+      }
+      continue;
     }
     if (c.x < run.x) {
       c.done = true; // el perro ya pasó por encima: punto
       run.score += 1;
       events.push('coin');
     }
+  }
+  if (run.gap <= CFG.catchGap) {
+    run.dead = true;
+    events.push('caught');
   }
   run.cats = run.cats.filter((c) => c.x > run.x - CFG.cleanup);
   return events;
