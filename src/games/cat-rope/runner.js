@@ -78,7 +78,7 @@ function spawn(run) {
   }
   // el próximo grupo llega tantos segundos después como pide la dificultad (siempre alcanza para caer y volver a saltar)
   const rel = lerp(CFG.speedMin, CFG.speedMax, p) + catSpeed;
-  const seconds = lerp(1.15, 0.9, p) + run.rng() * lerp(0.95, 0.3, p);
+  const seconds = lerp(0.85, 0.72, p) + run.rng() * lerp(0.6, 0.15, p);
   run.nextX += (n - 1) * sep + rel * seconds;
 }
 
