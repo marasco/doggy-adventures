@@ -8,6 +8,7 @@ yarn dev                        # http://localhost:5173  (?game=dachshund-jump s
 yarn test:physics               # bot que verifica el nivel sin abrir el navegador
 yarn test:store                 # prueba monedas y compras sin navegador
 yarn test:runner                # bot que prueba la lógica de Cuerda floja
+yarn test:lava                  # bot que prueba Lava ascendente (alcanzabilidad y dificultad)
 ```
 
 ## Juego 1 — Salchicha en la ciudad
@@ -31,12 +32,20 @@ de peligro (arriba a la derecha) avisa. Récord propio en `localStorage`.
 - `runner.js` — lógica pura (sin three): velocidad creciente, generador de gatos, tropezones y gato gordo (`gap`).
 - `cats.js` — modelo del gato; `world.js` — soga, postes, banderines y ciudad abajo; `game.js` — bucle y HUD.
 
+## Juego 3 — Lava ascendente
+Edificios quietos que van subiendo y una lava que sube sin parar. ← → / A D para caminar, ESPACIO para saltar.
+Cada edificio nuevo al que llegás = 1 punto y 1 moneda; si la lava te alcanza empezás de nuevo (infinito).
+Récord propio en `localStorage`. La barra "Lava" avisa cuánto falta para que te alcance.
+
+- `lava.js` — lógica pura: generador de edificios (suben de a poco, huecos más cortos si el salto es hacia arriba) y la lava (velocidad creciente, nunca queda muy lejos). Usa la física de `dachshund-jump/physics.js`.
+- `world.js` — cielo de atardecer, siluetas, edificios al vuelo y la lava; `game.js` — bucle y HUD.
+
 ## Compartido (`src/shared/`)
 `store.js` (monedas y disfraces), `costumes.js` (catálogo), `audio.js` (efectos y música sintetizados con
 Web Audio, una pista por juego), `record.js` (récords) y `sky.js` (sol y nubes).
 
 ## Monedas y tienda
-Cada hueso (juego 1) y cada gato saltado (juego 2) suma 1 moneda al perfil del jugador (`src/shared/store.js`, en `localStorage`, compartido por todos los juegos).
+Cada hueso (juego 1), cada gato saltado (juego 2) y cada edificio nuevo (juego 3) suma 1 moneda al perfil del jugador (`src/shared/store.js`, en `localStorage`, compartido por todos los juegos).
 El menú muestra el marcador y un botón **Tienda** (`src/shop.js`) con los disfraces de `src/shared/costumes.js`:
 Pancho 75 · Unicornio 100 · Gato 150 · Conejo 175 · Tiburón 200. Comprar resta el precio; sin saldo no se puede.
 Cada disfraz se arma en `dachshund.js` (`costumes`); para sumar uno, agregalo ahí y en el catálogo.

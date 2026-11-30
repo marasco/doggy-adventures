@@ -2,6 +2,7 @@
 // (devuelve { dispose }) y una entrada acá.
 import { start as dachshundJump } from './dachshund-jump/game.js';
 import { start as catRope } from './cat-rope/game.js';
+import { start as lavaRush } from './lava-rush/game.js';
 
 export const games = [
   {
@@ -15,5 +16,11 @@ export const games = [
     title: 'Cuerda floja',
     blurb: 'Corré por una soga y saltá a los gatos.',
     start: catRope,
+  },
+  {
+    id: 'lava-rush',
+    title: 'Lava ascendente',
+    blurb: 'Saltá de edificio en edificio antes de que te alcance la lava.',
+    start: lavaRush,
   },
 ];

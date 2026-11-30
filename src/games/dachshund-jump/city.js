@@ -60,12 +60,13 @@ function facade(w, h, wall, rng) {
   return { map: canvasTexture(color), emissive: canvasTexture(glow) };
 }
 
-export function createBuilding(b, index) {
+// maxHeight limita cuánto baja el cuerpo bajo el techo (para torres muy altas, como en lava-rush).
+export function createBuilding(b, index, maxHeight = Infinity) {
   const rng = rngFrom(1000 + index * 77);
   const group = new THREE.Group();
   group.position.set(b.x, 0, 0);
 
-  const height = b.h - BOTTOM;
+  const height = Math.min(b.h - BOTTOM, maxHeight);
   const wall = WALLS[index % WALLS.length];
   const { map, emissive } = facade(b.w, height, wall, rng);
   const front = new THREE.MeshLambertMaterial({
@@ -81,7 +82,7 @@ export function createBuilding(b, index) {
   const body = new THREE.Mesh(new THREE.BoxGeometry(b.w, height, DEPTH), [
     side, side, roof, side, front, front,
   ]);
-  body.position.set(0, (b.h + BOTTOM) / 2, ZC);
+  body.position.set(0, b.h - height / 2, ZC);
   group.add(body);
 
   // cornisa al frente y detalles en el techo

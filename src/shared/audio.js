@@ -12,9 +12,15 @@ const TRACKS = {
     bass: [131, 196, 131, 196, 147, 220, 196, 196],
     mel: [523, 0, 523, 659, 784, 0, 784, 659, 587, 0, 587, 698, 880, 0, 784, 0],
   },
+  // lava: tensa, en menor
+  lava: {
+    tempo: 0.13,
+    bass: [98, 98, 117, 98, 87, 87, 104, 117],
+    mel: [392, 0, 466, 392, 523, 0, 466, 392, 349, 0, 392, 466, 587, 523, 466, 0],
+  },
 };
 
-// track: 'city' | 'rope'
+// track: 'city' | 'rope' | 'lava'
 export function createAudio(track = 'city') {
   let ctx = null;
   let master = null;

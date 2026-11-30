@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test:physics": "node scripts/physics-check.mjs",
     "test:store": "node scripts/store-check.mjs",
-    "test:runner": "node scripts/runner-check.mjs"
+    "test:runner": "node scripts/runner-check.mjs",
+    "test:lava": "node scripts/lava-check.mjs"
   },
   "dependencies": {
     "three": "^0.187.0",

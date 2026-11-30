@@ -36,8 +36,9 @@ export function createSky(rng) {
 
   return {
     group,
-    update(camX, time) {
+    update(camX, time, camY = 0) {
       group.position.x = camX * 0.97;
+      group.position.y = camY; // si la cámara sube (lava-rush), el cielo sube con ella
       for (const c of clouds) {
         let x = c.base + time * c.speed;
         x = ((((x + CLOUD_SPAN / 2) % CLOUD_SPAN) + CLOUD_SPAN) % CLOUD_SPAN) - CLOUD_SPAN / 2;
