@@ -6,9 +6,9 @@
 export const CFG = {
   ramp: 30, // edificios hasta llegar a la dificultad máxima
   lavaStart: 6, // altura inicial de la lava (el primer techo está a 14)
-  lavaSpeedMin: 0.35, // m/s al principio
-  lavaSpeedMax: 0.8, // m/s al final de la rampa
-  lavaRamp: 45, // puntos para llegar a ~63 % de la velocidad máxima
+  lavaSpeedMin: 0.5, // m/s al principio
+  lavaSpeedMax: 1.1, // m/s al final de la rampa
+  lavaRamp: 35, // puntos para llegar a ~63 % de la velocidad máxima
   maxLead: 18, // la lava nunca queda más lejos que esto por debajo del perro
   catchUp: 0.35, // y si te adelantás más de eso, acelera para alcanzarte
   burnMargin: 0.2, // el perro se quema cuando sus patas quedan tanto por debajo de la lava
