@@ -12,6 +12,12 @@ const TRACKS = {
     bass: [131, 196, 131, 196, 147, 220, 196, 196],
     mel: [523, 0, 523, 659, 784, 0, 784, 659, 587, 0, 587, 698, 880, 0, 784, 0],
   },
+  // menú: alegre y tranquila, en mayor
+  menu: {
+    tempo: 0.24,
+    bass: [131, 131, 175, 175, 196, 196, 165, 165],
+    mel: [523, 659, 784, 659, 698, 0, 880, 784, 659, 784, 988, 784, 880, 0, 784, 0],
+  },
   // lava: tensa, en menor
   lava: {
     tempo: 0.13,
@@ -20,7 +26,7 @@ const TRACKS = {
   },
 };
 
-// track: 'city' | 'rope' | 'lava'
+// track: 'city' | 'rope' | 'lava' | 'menu'
 export function createAudio(track = 'city') {
   let ctx = null;
   let master = null;
@@ -42,7 +48,7 @@ export function createAudio(track = 'city') {
       musicGain.gain.value = 0.16;
       musicGain.connect(master);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {}); // si se cierra mientras espera el gesto, no es un error
     return true;
   }
 
@@ -114,6 +120,11 @@ export function createAudio(track = 'city') {
   }
 
   const sfx = {
+    click: () => {
+      tone({ type: 'square', from: 660, to: 880, dur: 0.07, vol: 0.18 });
+      tone({ type: 'square', from: 990, dur: 0.09, vol: 0.14, delay: 0.06 });
+    },
+    hover: () => tone({ type: 'triangle', from: 520, to: 620, dur: 0.06, vol: 0.12 }),
     jump: () => tone({ type: 'square', from: 280, to: 640, dur: 0.16, vol: 0.2 }),
     land: () => {
       noise({ dur: 0.09, vol: 0.5, freq: 500 });
@@ -174,7 +185,7 @@ export function createAudio(track = 'city') {
     dispose() {
       clearInterval(musicTimer);
       musicTimer = 0;
-      ctx?.close();
+      ctx?.close().catch(() => {}); // si ya estaba cerrado, no es un error
       ctx = null;
     },
   };

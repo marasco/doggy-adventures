@@ -2,14 +2,36 @@ import './style.css';
 import { games } from './games/index.js';
 import { showShop } from './shop.js';
 import { store } from './shared/store.js';
+import { createAudio } from './shared/audio.js';
 
 const app = document.getElementById('app');
 let running = null;
+
+// Música y sonidos del menú (y de la tienda). Se crea con el primer gesto del usuario: los navegadores
+// no dejan sonar nada antes. Al entrar a un juego se libera, y el juego pone la suya.
+let menuAudio = null;
+let menuMuted = false;
+function ensureMenuAudio() {
+  if (!menuAudio) {
+    menuAudio = createAudio('menu');
+    if (menuMuted) menuAudio.toggleMute();
+  }
+  menuAudio.unlock();
+  menuAudio.startMusic();
+  return menuAudio;
+}
+function releaseMenuAudio() {
+  menuAudio?.dispose();
+  menuAudio = null;
+}
+const clickSfx = () => menuAudio?.play('click');
 
 function showMenu() {
   history.replaceState(null, '', location.pathname);
   app.innerHTML = `
     <main class="menu">
+      <div class="menu-sky" aria-hidden="true"><i class="moon"></i><i class="skyline"></i></div>
+      <button class="menu-mute" data-mute title="Sonido" aria-label="Sonido">${menuMuted ? '🔇' : '🔊'}</button>
       <h1>Doggy Adventures</h1>
       <p class="dim">Elegí un juego</p>
       <div class="cards">
@@ -33,13 +55,38 @@ function showMenu() {
         <span>Tienda</span>
       </button>
     </main>`;
-  app.querySelector('[data-shop]').addEventListener('click', () => showShop(app, { onBack: showMenu }));
-  app.querySelectorAll('.card').forEach((c) => c.addEventListener('click', () => launch(c.dataset.id)));
+  app.querySelector('[data-shop]').addEventListener('click', () => {
+    ensureMenuAudio();
+    clickSfx();
+    showShop(app, { onBack: showMenu });
+  });
+  app.querySelectorAll('.card').forEach((c) => {
+    c.addEventListener('mouseenter', () => menuAudio?.play('hover'));
+    c.addEventListener('click', () => {
+      ensureMenuAudio();
+      clickSfx();
+      launch(c.dataset.id);
+    });
+  });
+  app.querySelector('[data-mute]').addEventListener('click', (e) => {
+    ensureMenuAudio();
+    menuMuted = menuAudio.toggleMute();
+    e.currentTarget.textContent = menuMuted ? '🔇' : '🔊';
+  });
+  // la música arranca con el primer toque o tecla (antes el navegador no la deja sonar)
+  const arm = () => {
+    window.removeEventListener('pointerdown', arm);
+    window.removeEventListener('keydown', arm);
+    if (document.querySelector('.menu') || document.querySelector('.shop')) ensureMenuAudio();
+  };
+  window.addEventListener('pointerdown', arm);
+  window.addEventListener('keydown', arm);
 }
 
 function launch(id) {
   const game = games.find((g) => g.id === id);
   if (!game) return showMenu();
+  releaseMenuAudio();
   app.innerHTML = '';
   history.replaceState(null, '', `?game=${id}`);
   running = game.start(app, {
