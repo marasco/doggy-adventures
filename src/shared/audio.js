@@ -1,4 +1,7 @@
-// Sonido sintetizado con Web Audio: sin archivos. El AudioContext se crea en el primer gesto del usuario.
+import barkUrl from '../assets/sounds/ladrido1.mp3';
+import catUrl from '../assets/sounds/gatito1.mp3';
+
+// Sonido con Web Audio: los efectos y la música se sintetizan; solo el ladrido y el maullido son archivos mp3 (src/assets/sounds). El AudioContext se crea en el primer gesto del usuario.
 const TRACKS = {
   // ciudad: tranquila
   city: {
@@ -37,6 +40,31 @@ export function createAudio(track = 'city') {
   let nextNote = 0;
   let step = 0;
 
+  // mp3 decodificados (si todavía no cargaron, suena el sonido sintetizado de respaldo)
+  const samples = {};
+  function loadSamples(c) {
+    for (const [name, url] of [['bark', barkUrl], ['cat', catUrl]]) {
+      fetch(url)
+        .then((r) => r.arrayBuffer())
+        .then((buf) => c.decodeAudioData(buf))
+        .then((decoded) => {
+          if (ctx === c) samples[name] = decoded;
+        })
+        .catch(() => {});
+    }
+  }
+  function sample(name, { delay = 0, rate = 1, vol = 1 } = {}) {
+    if (!samples[name]) return false;
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain();
+    src.buffer = samples[name];
+    src.playbackRate.value = rate;
+    g.gain.value = vol;
+    src.connect(g).connect(master);
+    src.start(ctx.currentTime + delay);
+    return true;
+  }
+
   function ensure() {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -48,6 +76,7 @@ export function createAudio(track = 'city') {
       musicGain = ctx.createGain();
       musicGain.gain.value = (TRACKS[track] || TRACKS.city).gain ?? 0.16;
       musicGain.connect(master);
+      loadSamples(ctx);
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {}); // si se cierra mientras espera el gesto, no es un error
     return true;
@@ -151,7 +180,14 @@ export function createAudio(track = 'city') {
     },
     step: () => noise({ dur: 0.03, vol: 0.12, freq: 1800 }),
     // al caerse: tres ladridos, cada vez más lastimeros
-    fall: () => [0, 0.32, 0.64].forEach((d, i) => bark(d, 1 - i * 0.08)),
+    // el perro pierde: un ladrido (con el archivo; si no cargó, uno sintetizado)
+    fall: () => {
+      if (!sample('bark')) bark(0, 1);
+    },
+    // el gato gordo se acerca mucho: aviso
+    gatito: () => {
+      if (!sample('cat', { vol: 1 })) sfx.meow();
+    },
     record: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ type: 'square', from: f, dur: 0.18, vol: 0.2, delay: 0.9 + i * 0.1 })),
     gameover: () => [392, 330, 262, 196].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.3, vol: 0.4, delay: i * 0.25 })),
     win: () => {
@@ -183,6 +219,7 @@ export function createAudio(track = 'city') {
       return muted;
     },
     isMuted: () => muted,
+    isRunning: () => ctx?.state === 'running',
     dispose() {
       clearInterval(musicTimer);
       musicTimer = 0;

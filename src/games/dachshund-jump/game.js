@@ -6,6 +6,7 @@ import { angleAt, createDog, placeOn, stepDog } from './physics.js';
 import { createAudio } from '../../shared/audio.js';
 import { loadBest, saveBest } from '../../shared/record.js';
 import { store } from '../../shared/store.js';
+import { createCurtain } from '../../shared/curtain.js';
 
 const STEP = 1 / 120;
 const DOG_Z = 0.5;
@@ -47,6 +48,7 @@ export function start(container, { exit }) {
     <div class="hud-hint">← → o A D para caminar · ESPACIO para saltar · M sonido · ESC menú</div>`;
   container.appendChild(hud);
   const $ = (s) => hud.querySelector(s);
+  const curtain = createCurtain(container); // se cierra al perder, se abre al volver a empezar
 
   // ---------- estado ----------
   let t = 0;
@@ -75,6 +77,7 @@ export function start(container, { exit }) {
 
   // Carrera nueva desde el comienzo, con edificios distintos.
   function newRun() {
+    curtain.open();
     level = createEndlessLevel();
     world.attach(level);
     dog.checkpoint = 0;
@@ -153,6 +156,7 @@ export function start(container, { exit }) {
 
     if (state === 'dead') {
       deadTimer -= STEP;
+      if (deadTimer <= 1.0) curtain.close(); // el telón tarda ~0,6 s en cerrarse
       if (deadTimer <= 0) newRun();
       return;
     }
@@ -272,6 +276,7 @@ export function start(container, { exit }) {
       renderer.dispose();
       renderer.domElement.remove();
       hud.remove();
+      curtain.dispose();
     },
   };
 }

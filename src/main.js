@@ -4,9 +4,29 @@ import { showShop } from './shop.js';
 import { store } from './shared/store.js';
 import { createAudio } from './shared/audio.js';
 import { cardArt } from './menu-art.js';
+import { createCurtain } from './shared/curtain.js';
 
 const app = document.getElementById('app');
 let running = null;
+
+// Telón entre pantallas: se cierra, se cambia lo de atrás y se abre (menú ↔ juego).
+const curtain = createCurtain(document.body, { global: true });
+let busy = false;
+function transition(swap) {
+  if (busy) return;
+  busy = true;
+  curtain.close();
+  setTimeout(() => {
+    swap();
+    // dos frames para que el cambio se pinte con el telón todavía cerrado
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        curtain.open();
+        setTimeout(() => (busy = false), 700);
+      }),
+    );
+  }, 650);
+}
 
 // Música y sonidos del menú (y de la tienda). Se crea con el primer gesto del usuario: los navegadores
 // no dejan sonar nada antes. Al entrar a un juego se libera, y el juego pone la suya.
@@ -35,7 +55,7 @@ function showMenu() {
       <button class="menu-mute" data-mute title="Sonido" aria-label="Sonido">${menuMuted ? '🔇' : '🔊'}</button>
       <h1>Doggy Adventures</h1>
       <p class="dim">Elegí un juego</p>
-      <p class="music-hint" data-hint>🎵 Tocá cualquier lado para activar la música</p>
+      
       <div class="cards">
         ${games
           .map(
@@ -67,7 +87,7 @@ function showMenu() {
     c.addEventListener('click', () => {
       ensureMenuAudio();
       clickSfx();
-      launch(c.dataset.id);
+      transition(() => launch(c.dataset.id));
     });
   });
   app.querySelector('[data-mute]').addEventListener('click', (e) => {
@@ -75,7 +95,19 @@ function showMenu() {
     menuMuted = menuAudio.toggleMute();
     e.currentTarget.textContent = menuMuted ? '🔇' : '🔊';
   });
-  // la música arranca con el primer toque o tecla (antes el navegador no la deja sonar)
+  // Intentar sonar ya: si el navegador lo permite (o si el usuario ya tocó algo antes, por ejemplo al volver
+  // de un juego con ESC) arranca sola. Si no, queda esperando el primer toque o tecla.
+  const music = ensureMenuAudio();
+  let hint = null;
+  setTimeout(() => {
+    // sin música todavía: pantalla de "tocá para empezar" (el toque desbloquea el audio)
+    if (music.isRunning() || !document.querySelector('.menu')) return;
+    hint = document.createElement('div');
+    hint.className = 'tap-splash';
+    hint.dataset.hint = '';
+    hint.innerHTML = '<span>🎵</span><strong>Tocá para empezar</strong><small>con música</small>';
+    app.appendChild(hint);
+  }, 450);
   const arm = () => {
     window.removeEventListener('pointerdown', arm);
     window.removeEventListener('keydown', arm);
@@ -94,9 +126,11 @@ function launch(id) {
   history.replaceState(null, '', `?game=${id}`);
   running = game.start(app, {
     exit() {
-      running?.dispose();
-      running = null;
-      showMenu();
+      transition(() => {
+        running?.dispose();
+        running = null;
+        showMenu();
+      });
     },
   });
 }

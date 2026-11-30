@@ -3,6 +3,7 @@ import { createDachshund } from '../dachshund-jump/dachshund.js';
 import { createAudio } from '../../shared/audio.js';
 import { loadBest, saveBest } from '../../shared/record.js';
 import { store } from '../../shared/store.js';
+import { createCurtain } from '../../shared/curtain.js';
 import { CFG, createRun, stepRun } from './runner.js';
 import { createCat } from './cats.js';
 import { buildRopeWorld } from './world.js';
@@ -47,6 +48,7 @@ export function start(container, { exit }) {
     <div class="hud-hint">ESPACIO, ↑ o W para saltar · M sonido · ESC menú</div>`;
   container.appendChild(hud);
   const $ = (s) => hud.querySelector(s);
+  const curtain = createCurtain(container); // se cierra al perder, se abre al volver a empezar
 
   // ---------- estado ----------
   let run = createRun();
@@ -58,6 +60,7 @@ export function start(container, { exit }) {
   let newRecord = false;
   let raf = 0;
   let stepTimer = 0;
+  let warned = false; // ya maulló el gato gordo en esta aproximación
   const input = { jumpPressed: false };
   const catMeshes = new Map(); // id de gato → { cat, mesh }
   // el perro cae de la soga al perder: estado visual aparte de la simulación
@@ -75,10 +78,12 @@ export function start(container, { exit }) {
 
   // Carrera nueva desde el comienzo, con gatos distintos.
   function newRun() {
+    curtain.open();
     commitRecord();
     for (const { mesh } of catMeshes.values()) scene.remove(mesh);
     catMeshes.clear();
     run = createRun();
+    warned = false;
     newRecord = false;
     fall.y = fall.vy = fall.spin = 0;
     state = 'playing';
@@ -119,7 +124,6 @@ export function start(container, { exit }) {
     deadTimer = 1.8;
     fall.vy = 4; // salta un poco y se cae de la soga
     newRecord = commitRecord();
-    audio.play('meow');
     audio.play('fall');
     if (newRecord) audio.play('record');
   }
@@ -132,6 +136,7 @@ export function start(container, { exit }) {
       fall.y += fall.vy * STEP;
       fall.spin += STEP * 6;
       deadTimer -= STEP;
+      if (deadTimer <= 1.0) curtain.close(); // el telón tarda ~0,6 s en cerrarse
       if (deadTimer <= 0) newRun();
       return;
     }
@@ -147,6 +152,11 @@ export function start(container, { exit }) {
       } else if (ev === 'stumble') audio.play('yelp'); // chocaste un gato: el gordo se acerca
       else if (ev === 'caught') die();
     }
+    // aviso: el gato gordo está muy cerca (una vez por aproximación; se rearma cuando te alejás)
+    if (run.gap < 3.5 && !warned) {
+      warned = true;
+      audio.play('gatito');
+    } else if (run.gap > 5.5) warned = false;
     if (state === 'playing' && run.grounded) {
       stepTimer -= STEP;
       if (stepTimer <= 0) {
@@ -270,6 +280,7 @@ export function start(container, { exit }) {
       renderer.dispose();
       renderer.domElement.remove();
       hud.remove();
+      curtain.dispose();
     },
   };
 }

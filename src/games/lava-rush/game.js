@@ -4,6 +4,7 @@ import { createDog, placeOn, stepDog } from '../dachshund-jump/physics.js';
 import { createAudio } from '../../shared/audio.js';
 import { loadBest, saveBest } from '../../shared/record.js';
 import { store } from '../../shared/store.js';
+import { createCurtain } from '../../shared/curtain.js';
 import { createLavaLevel, createLava, stepLava, burned } from './lava.js';
 import { buildLavaWorld } from './world.js';
 
@@ -50,6 +51,7 @@ export function start(container, { exit }) {
     <div class="hud-hint">← → o A D para caminar · ESPACIO para saltar · M sonido · ESC menú</div>`;
   container.appendChild(hud);
   const $ = (s) => hud.querySelector(s);
+  const curtain = createCurtain(container); // se cierra al perder, se abre al volver a empezar
 
   // ---------- estado ----------
   let t = 0;
@@ -79,6 +81,7 @@ export function start(container, { exit }) {
 
   // Carrera nueva desde el comienzo: ciudad distinta y la lava abajo de todo otra vez.
   function newRun() {
+    curtain.open();
     level = createLavaLevel();
     lava = createLava();
     world.attach(level);
@@ -162,6 +165,7 @@ export function start(container, { exit }) {
       lava.y += 0.4 * STEP; // la lava sigue subiendo mientras se te hunde el perro
       sink.y -= 1.5 * STEP;
       deadTimer -= STEP;
+      if (deadTimer <= 1.0) curtain.close(); // el telón tarda ~0,6 s en cerrarse
       if (deadTimer <= 0) newRun();
       return;
     }
@@ -285,6 +289,7 @@ export function start(container, { exit }) {
       renderer.dispose();
       renderer.domElement.remove();
       hud.remove();
+      curtain.dispose();
     },
   };
 }

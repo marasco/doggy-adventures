@@ -104,4 +104,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
 .card-body { display: grid; gap: 6px; padding: 14px 18px 18px; }
 .card { transition: transform .15s; }
 .card:hover, .card:focus-visible { transform: translateY(-4px); }
-.music-hint { margin: 0; font-size: 14px; color: #ffe9b0; animation: twinkle 1.2s ease-in-out infinite alternate; }
+.tap-splash { position: absolute; inset: 0; z-index: 10; display: grid; place-content: center; text-align: center; gap: 6px; cursor: pointer;
+  background: #150c3acc; backdrop-filter: blur(4px); }
+.tap-splash span { font-size: 56px; animation: twinkle 0.9s ease-in-out infinite alternate; }
+.tap-splash strong { font-size: clamp(26px, 5vw, 44px); }
+.tap-splash small { color: #ffe9b0; font-size: 15px; }
+
+/* ---- telón: se cierra al perder ---- */
+.curtain { position: absolute; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+.curtain i { position: absolute; top: 0; bottom: 0; width: 51%; transition: transform .6s cubic-bezier(.5, 0, .75, 0);
+  background:
+    repeating-linear-gradient(90deg, #00000040 0 3px, transparent 3px 14px, #ffffff1c 14px 18px, transparent 18px 34px),
+    linear-gradient(90deg, #6e0f1e, #b3182f 45%, #8a1124); }
+.curtain .curtain-l { left: 0; transform: translateX(-102%); border-right: 6px solid #e8b54a; box-shadow: 8px 0 24px #0008; }
+.curtain .curtain-r { right: 0; transform: translateX(102%); border-left: 6px solid #e8b54a; box-shadow: -8px 0 24px #0008; }
+.curtain.closed i { transform: translateX(0); }
+.curtain:not(.closed) i { transition-duration: .7s; transition-timing-function: cubic-bezier(.25, .6, .4, 1); }
+.curtain.global { position: fixed; z-index: 100; }
+.curtain.global.closed { pointer-events: auto; }
