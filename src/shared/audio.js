@@ -15,6 +15,7 @@ const TRACKS = {
   // menú: alegre y tranquila, en mayor
   menu: {
     tempo: 0.24,
+    gain: 0.3, // el menú suena más fuerte que la música de los juegos
     bass: [131, 131, 175, 175, 196, 196, 165, 165],
     mel: [523, 659, 784, 659, 698, 0, 880, 784, 659, 784, 988, 784, 880, 0, 784, 0],
   },
@@ -45,7 +46,7 @@ export function createAudio(track = 'city') {
       master.gain.value = muted ? 0 : 0.6;
       master.connect(ctx.destination);
       musicGain = ctx.createGain();
-      musicGain.gain.value = 0.16;
+      musicGain.gain.value = (TRACKS[track] || TRACKS.city).gain ?? 0.16;
       musicGain.connect(master);
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {}); // si se cierra mientras espera el gesto, no es un error

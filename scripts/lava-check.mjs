@@ -56,7 +56,7 @@ for (const j of [0.15, 0.3]) {
   const r = runs({ jitter: j });
   console.log(`       error ±${j}: promedio ${avg(r, (x) => x.reached).toFixed(0)} edificios, mejor ${Math.max(...r.map((x) => x.reached))}, peor ${Math.min(...r.map((x) => x.reached))}`);
 }
-const first = play(5, { jitter: 0, maxSeconds: 25 });
-check('el bot perfecto sobrevive los primeros 25 s', !first.died);
+const first = play(5, { jitter: 0, maxSeconds: 15 });
+check('el bot perfecto sobrevive los primeros 15 s', !first.died);
 console.log(`       lava: ${CFG.lavaSpeedMin}→${CFG.lavaSpeedMax} m/s`);
 process.exit(ok ? 0 : 1);

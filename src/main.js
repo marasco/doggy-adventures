@@ -3,6 +3,7 @@ import { games } from './games/index.js';
 import { showShop } from './shop.js';
 import { store } from './shared/store.js';
 import { createAudio } from './shared/audio.js';
+import { cardArt } from './menu-art.js';
 
 const app = document.getElementById('app');
 let running = null;
@@ -34,10 +35,11 @@ function showMenu() {
       <button class="menu-mute" data-mute title="Sonido" aria-label="Sonido">${menuMuted ? '🔇' : '🔊'}</button>
       <h1>Doggy Adventures</h1>
       <p class="dim">Elegí un juego</p>
+      <p class="music-hint" data-hint>🎵 Tocá cualquier lado para activar la música</p>
       <div class="cards">
         ${games
           .map(
-            (g) => `<button class="card" data-id="${g.id}"><strong>${g.title}</strong><span>${g.blurb}</span></button>`,
+            (g) => `<button class="card" data-id="${g.id}">${cardArt(g.id)}<div class="card-body"><strong>${g.title}</strong><span>${g.blurb}</span></div></button>`,
           )
           .join('')}
       </div>
@@ -77,6 +79,7 @@ function showMenu() {
   const arm = () => {
     window.removeEventListener('pointerdown', arm);
     window.removeEventListener('keydown', arm);
+    app.querySelector('[data-hint]')?.remove();
     if (document.querySelector('.menu') || document.querySelector('.shop')) ensureMenuAudio();
   };
   window.addEventListener('pointerdown', arm);
