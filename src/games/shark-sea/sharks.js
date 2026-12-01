@@ -20,6 +20,9 @@ function getParts() {
       tooth: new THREE.ConeGeometry(0.07, 0.2, 4),
       eye: new THREE.SphereGeometry(0.09, 8, 8),
       mouthG: new THREE.BoxGeometry(0.6, 0.06, 0.6),
+      jawG: new THREE.BoxGeometry(0.75, 0.12, 0.55),
+      bulgeG: new THREE.SphereGeometry(0.42, 12, 10),
+      dog: new THREE.MeshLambertMaterial({ color: 0x9a4f22 }),
     };
   }
   return parts;
@@ -58,6 +61,18 @@ export function createShark() {
   }
   add(p.mouthG, p.mouth, 1.45, -0.3, 0);
 
+  // mandíbula de abajo con pivote atrás: se abre para comerse a doggy
+  const jaw = new THREE.Group();
+  jaw.position.set(0.85, -0.32, 0);
+  model.add(jaw);
+  add(p.jawG, p.belly, 0.4, -0.04, 0, jaw);
+  for (let i = 0; i < 5; i++) add(p.tooth, p.white, 0.2 + i * 0.12, 0.08, i % 2 ? 0.14 : -0.14, jaw);
+
+  // bulto con forma de perro adentro de la panza (aparece después de comérselo)
+  const bulge = add(p.bulgeG, p.dog, 0.5, -0.5, 0);
+  bulge.scale.set(1.5, 0.9, 1);
+  bulge.visible = false;
+
   // cola con pivote en la unión para poder menearla
   const tail = new THREE.Group();
   tail.position.set(-1.7, 0, 0);
@@ -72,6 +87,13 @@ export function createShark() {
   const phase = Math.random() * 6;
   return {
     root,
+    // open: 0 = cerrada, 1 = abierta del todo
+    setOpen(open) {
+      jaw.rotation.z = -open * 0.75;
+    },
+    setBulge(on) {
+      bulge.visible = on;
+    },
     update(t) {
       tail.rotation.y = Math.sin(t * 7 + phase) * 0.45;
       model.rotation.y = Math.sin(t * 3.5 + phase) * 0.06;

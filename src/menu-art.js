@@ -49,6 +49,7 @@ const SCENES = {
     <rect y="40" width="260" height="22" fill="#fff" opacity=".07"/><rect y="68" width="260" height="22" fill="#fff" opacity=".07"/>
     <path d="M0 122 Q60 110 130 120 T260 116 V130 H0Z" fill="#d9c48a"/>
     <path d="M30 124 q-6 -22 2 -34 q2 14 6 34z M42 124 q4 -18 -1 -30 q8 12 5 30z" fill="#2f9e5b"/>
+    <g transform="translate(150 92)"><path d="M-9 0 A9 9 0 0 1 9 0Z" fill="#ff7ad9"/><path d="M-6 0v9M-2 0v11M2 0v8M6 0v10" stroke="#ff9be3" stroke-width="1.4"/></g>
     <circle cx="40" cy="30" r="3" fill="#fff" opacity=".5"/><circle cx="120" cy="96" r="2.5" fill="#fff" opacity=".5"/><circle cx="224" cy="60" r="3.5" fill="#fff" opacity=".5"/>
     ${dog(34, 38, 0.6, -4)}
     <g transform="translate(236 76) scale(-1 1)">

@@ -1,7 +1,8 @@
 // Lógica pura de "Mar de tiburones" (sin three, se prueba desde Node).
 // Doggy nada hacia +x por un mar con 3 carriles (renglones): arriba (0), medio (1) y abajo (2).
 // Cambia de carril con ↑ / ↓. Le vienen tiburones de frente, de a uno o de a dos (siempre queda un carril libre).
-// Cada tiburón esquivado = 1 punto y 1 moneda (en game.js). Si te toca uno, perdés y se empieza de nuevo.
+// Cada tiburón esquivado = 1 punto y 1 moneda (en game.js). Si te toca uno (el tiburón se te come), perdés y se empieza de nuevo.
+// También suben medusas desde el fondo, dentro de las mismas olas (ocupan un carril al cruzarse): si te tocan, perdés; no dan puntos.
 
 export const CFG = {
   lanes: 3,
@@ -15,6 +16,12 @@ export const CFG = {
   spawnAhead: 60,
   cleanup: 25,
   firstX: 30,
+  // medusas: suben desde el fondo y cruzan a doggy en un carril; si te tocan, perdés (no dan puntos)
+  jellyHalf: 0.8,
+  jellySpeed: 0.5, // derivan despacio hacia atrás
+  jellyStart: 3.7, // carril de donde salen (abajo de todo, entre la arena)
+  jellyOnly: 0.18, // probabilidad de que una ola de 1 sola cosa sea una medusa
+  jellyMixed: 0.4, // probabilidad de que una de las 2 cosas de una ola doble sea una medusa
 };
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -37,6 +44,9 @@ export function createRun(seed = (Math.random() * 2 ** 31) | 0) {
     laneVel: 0, // carriles/s (para inclinar al perro)
     speed: CFG.speedMin,
     sharks: [], // { id, x, lane, speed, done }
+    jellies: [], // { id, x, lane (decimal, va bajando = subiendo en pantalla), vy, speed }
+    nextJelly: 0,
+    hit: null, // { kind: 'shark' | 'jelly', id } de lo que te tocó
     nextX: CFG.firstX,
     nextId: 0,
     prevFree: [0, 1, 2], // carriles libres de la ola anterior
@@ -70,8 +80,25 @@ function spawn(run) {
     run.prevFree = [0, 1, 2].filter((l) => !blocked.includes(l));
   }
   const sharkSpeed = lerp(2.5, 5, p);
+  // cada carril ocupado de la ola es un tiburón o (a veces) una medusa que sube y cruza a doggy justo en ese carril.
+  // Siempre hay al menos un tiburón por ola, salvo olas simples que a veces son una medusa sola.
+  const jellyIdx = n === 1 ? (run.rng() < CFG.jellyOnly ? 0 : -1) : run.rng() < CFG.jellyMixed ? Math.floor(run.rng() * 2) : -1;
   blocked.forEach((lane, i) => {
-    run.sharks.push({ id: run.nextId++, x: run.nextX + i * run.rng() * 1.5, lane, speed: sharkSpeed, done: false });
+    const x = run.nextX + i * run.rng() * 1.5;
+    if (i === jellyIdx) {
+      // la medusa cruza a doggy en el mismo instante que un tiburón virtual (`ref`) que viaja por la ola:
+      // así no se desfasa aunque cambie la velocidad de nado
+      const tj = (x - run.x) / (run.speed + sharkSpeed);
+      run.jellies.push({
+        id: run.nextJelly++,
+        ref: { x, speed: sharkSpeed },
+        cross: lane, // carril que ocupa justo al cruzarse
+        vy: (CFG.jellyStart - lane) / tj, // carriles por segundo que sube
+        x: run.x + tj * (run.speed + CFG.jellySpeed),
+        lane: CFG.jellyStart,
+        speed: CFG.jellySpeed,
+      });
+    } else run.sharks.push({ id: run.nextId++, x, lane, speed: sharkSpeed, done: false });
   });
   const rel = lerp(CFG.speedMin, CFG.speedMax, p) + sharkSpeed;
   const seconds = lerp(2.1, 0.85, p) + run.rng() * lerp(1.0, 0.2, p); // cada vez más seguido
@@ -104,6 +131,7 @@ export function stepRun(run, input, dt) {
     const dx = Math.abs(s.x - run.x);
     if (dx < CFG.sharkHalf + CFG.dogHalf && Math.abs(s.lane - run.lane) < CFG.hitLane) {
       run.dead = true;
+      run.hit = { kind: 'shark', id: s.id };
       events.push('hit');
       return events;
     }
@@ -114,5 +142,19 @@ export function stepRun(run, input, dt) {
     }
   }
   run.sharks = run.sharks.filter((s) => s.x > run.x - CFG.cleanup);
+
+  for (const j of run.jellies) {
+    j.ref.x -= j.ref.speed * dt;
+    const tau = (j.ref.x - run.x) / (run.speed + j.ref.speed); // segundos hasta cruzarse
+    j.x = run.x + tau * (run.speed + j.speed);
+    j.lane = j.cross + j.vy * tau; // sube de a poco: llega a `cross` justo en el cruce
+    if (Math.abs(j.x - run.x) < CFG.jellyHalf + CFG.dogHalf && Math.abs(j.lane - run.lane) < CFG.hitLane) {
+      run.dead = true;
+      run.hit = { kind: 'jelly', id: j.id };
+      events.push('hit');
+      return events;
+    }
+  }
+  run.jellies = run.jellies.filter((j) => j.x > run.x - CFG.cleanup && j.lane > -3);
   return events;
 }
