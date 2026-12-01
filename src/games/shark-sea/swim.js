@@ -9,8 +9,8 @@ export const CFG = {
   lanes: 3,
   laneSpeed: 6.5, // carriles por segundo al cambiar
   speedMin: 8, // velocidad de nado (m/s), sube con la distancia
-  speedMax: 15,
-  speedRamp: 700, // metros para llegar a ~63 % de la dificultad máxima
+  speedMax: 16.5,
+  speedRamp: 550, // metros para llegar a ~63 % de la dificultad máxima
   dogHalf: 0.8,
   sharkHalf: 2.0,
   hitLane: 0.55, // distancia (en carriles) a la que el tiburón te toca
@@ -22,12 +22,12 @@ export const CFG = {
   //   anchor = ancla: cae desde arriba              sword = pez espada: muy rápido y largo
   hazards: {
     jelly: { half: 0.8, speed: 0.5, from: 3.7, unlock: 0, weight: 3 }, // `from` = carril de donde viene (decimal)
-    mine: { half: 0.75, speed: 0, from: null, unlock: 0.1, weight: 2.5 },
-    anchor: { half: 0.7, speed: 0.5, from: -2.4, unlock: 0.25, weight: 2.5 },
-    sword: { half: 2.2, speed: 9, from: null, unlock: 0.4, weight: 2 },
+    mine: { half: 0.75, speed: 0, from: null, unlock: 0.06, weight: 2.5 },
+    anchor: { half: 0.7, speed: 0.5, from: -2.4, unlock: 0.15, weight: 2.5 },
+    sword: { half: 2.2, speed: 9, from: null, unlock: 0.28, weight: 2 },
   },
-  specialOnly: [0.2, 0.45], // prob. de que una ola de 1 sola cosa sea un obstáculo especial: [al empezar, dificultad máxima]
-  specialMixed: [0.4, 0.8], // prob. de que una de las 2 cosas de una ola doble sea un obstáculo especial (la otra es tiburón)
+  specialOnly: [0.3, 0.55], // prob. de que una ola de 1 sola cosa sea un obstáculo especial: [al empezar, dificultad máxima]
+  specialMixed: [0.5, 0.85], // prob. de que una de las 2 cosas de una ola doble sea un obstáculo especial (la otra es tiburón)
 };
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -93,7 +93,7 @@ function spawn(run) {
     blocked = [(run.prevFree[0] + 1) % 3];
     run.prevFree = [0, 1, 2].filter((l) => !blocked.includes(l));
   }
-  const sharkSpeed = lerp(2.5, 5, p);
+  const sharkSpeed = lerp(2.5, 6, p);
   // cada carril ocupado de la ola es un tiburón o (a veces) un obstáculo especial que cruza a doggy justo en ese carril.
   // Siempre hay al menos un tiburón por ola, salvo olas simples que a veces son un obstáculo solo.
   const [o0, o1] = CFG.specialOnly;
@@ -122,7 +122,7 @@ function spawn(run) {
     } else run.sharks.push({ id: run.nextId++, x, lane, speed: sharkSpeed, done: false });
   });
   const rel = lerp(CFG.speedMin, CFG.speedMax, p) + sharkSpeed;
-  const seconds = lerp(2.1, 0.85, p) + run.rng() * lerp(1.0, 0.2, p); // cada vez más seguido
+  const seconds = lerp(1.9, 0.78, p) + run.rng() * lerp(0.9, 0.15, p); // cada vez más seguido
   run.nextX += rel * seconds;
 }
 
