@@ -51,6 +51,7 @@ export function showShop(app, { onBack }) {
     const coins = store.coins();
     app.innerHTML = `
       <main class="shop">
+        <div class="menu-sky" aria-hidden="true"><i class="moon"></i><i class="skyline"></i></div>
         <header class="shop-head">
           <button class="back" data-back>← Volver</button>
           <h1>Tienda</h1>

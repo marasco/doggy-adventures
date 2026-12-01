@@ -81,9 +81,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
 @keyframes pulse { from { box-shadow: inset 0 0 70px #ff2a2a55; } to { box-shadow: inset 0 0 130px #ff2a2aaa; } }
 
 /* ---- fondo del menú: noche de ciudad con luna y estrellas ---- */
-.menu { position: relative; background: linear-gradient(#150c3a 0%, #3b1f6e 40%, #b8407a 75%, #ff8a5c 100%); overflow: hidden; }
+.menu, .shop { position: relative; background: linear-gradient(#150c3a 0%, #3b1f6e 40%, #b8407a 75%, #ff8a5c 100%); overflow: hidden; }
 .menu > *:not(.menu-sky):not(.menu-mute) { position: relative; z-index: 1; }
-.menu-sky { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.menu-sky { position: fixed; inset: 0; pointer-events: none; z-index: 0; } /* fijo: en la tienda el fondo no se mueve al scrollear */
 .menu-sky::before { content: ''; position: absolute; inset: 0;
   background:
     radial-gradient(2px 2px at 8% 12%, #fff 60%, transparent), radial-gradient(1.5px 1.5px at 22% 30%, #fff 60%, transparent),
@@ -122,3 +122,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
 .curtain:not(.closed) i { transition-duration: .7s; transition-timing-function: cubic-bezier(.25, .6, .4, 1); }
 .curtain.global { position: fixed; z-index: 100; }
 .curtain.global.closed { pointer-events: auto; }
+
+.shop { overflow-y: auto; }
+.shop > *:not(.menu-sky) { position: relative; z-index: 1; }
+.shop .moon { top: 16%; right: 3%; opacity: .55; } /* más abajo y tenue: no tapa el contador de monedas */

@@ -80,7 +80,7 @@ function showMenu() {
   app.querySelector('[data-shop]').addEventListener('click', () => {
     ensureMenuAudio();
     clickSfx();
-    showShop(app, { onBack: showMenu });
+    transition(() => showShop(app, { onBack: () => transition(showMenu) }));
   });
   app.querySelectorAll('.card').forEach((c) => {
     c.addEventListener('mouseenter', () => menuAudio?.play('hover'));
