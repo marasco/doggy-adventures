@@ -7,6 +7,8 @@ import { store } from '../../shared/store.js';
 import { createCurtain } from '../../shared/curtain.js';
 import { createLavaLevel, createLava, stepLava, burned } from './lava.js';
 import { buildLavaWorld } from './world.js';
+import { disposeCityCache } from '../dachshund-jump/city.js';
+import { setupRenderer, addEnvironment, disposeEnvironment } from '../../shared/quality.js';
 
 const STEP = 1 / 120;
 const DOG_Z = 0.5;
@@ -18,17 +20,22 @@ export function start(container, { exit }) {
 
   // ---------- three ----------
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  setupRenderer(renderer, { exposure: 0.95 });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.domElement.className = 'game-canvas';
-  renderer.domElement.style.background = 'linear-gradient(#5b1d2c, #c8472e 45%, #f2a361)'; // atardecer
+  renderer.domElement.style.background = 'linear-gradient(#0d0412, #a02a14 50%, #ff8a2e)'; // atardecer volcánico
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 500);
+  addEnvironment(renderer, scene, { intensity: 0.15 });
   const world = buildLavaWorld(scene);
   world.attach(level);
   const dachshund = createDachshund(store.equipped());
   scene.add(dachshund.root);
+  dachshund.root.traverse((o) => {
+    if (o.isMesh) o.castShadow = true;
+  });
   const audio = createAudio('lava');
 
   // ---------- HUD ----------
@@ -208,6 +215,7 @@ export function start(container, { exit }) {
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
     renderer.setSize(w, h);
+    world.resize(h * renderer.getPixelRatio());
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -286,6 +294,9 @@ export function start(container, { exit }) {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', resize);
       audio.dispose();
+      world.dispose();
+      disposeCityCache();
+      disposeEnvironment(scene);
       renderer.dispose();
       renderer.domElement.remove();
       hud.remove();

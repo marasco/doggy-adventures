@@ -42,8 +42,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
 .hud-score { text-shadow: 0 2px 4px #0008, 0 0 12px #0006; }
 
 /* monedas y tienda */
-.coin { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -0.12em; margin-right: 0.3em;
-  background: radial-gradient(circle at 35% 30%, #fff3a8, #ffc928 55%, #d99a00); box-shadow: inset 0 0 0 0.12em #b57d00; }
+.coin { display: inline-block; position: relative; width: 1em; height: 1em; border-radius: 50%; vertical-align: -0.12em; margin-right: 0.3em;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='r' x1='0.15' y1='0.05' x2='0.85' y2='0.95'><stop offset='0' stop-color='%23fff6b8'/><stop offset='.35' stop-color='%23f6c02a'/><stop offset='.7' stop-color='%23c98608'/><stop offset='1' stop-color='%237a4a00'/></linearGradient><linearGradient id='f' x1='0.85' y1='0.95' x2='0.15' y2='0.05'><stop offset='0' stop-color='%23b87400'/><stop offset='.5' stop-color='%23ebb324'/><stop offset='1' stop-color='%23ffe27a'/></linearGradient><radialGradient id='h' cx='.3' cy='.25' r='.6'><stop offset='0' stop-color='%23fff' stop-opacity='.65'/><stop offset='1' stop-color='%23fff' stop-opacity='0'/></radialGradient><g id='p'><ellipse cx='32' cy='40' rx='9.5' ry='7.8'/><ellipse cx='19.5' cy='30' rx='4.2' ry='5.4' transform='rotate(-28 19.5 30)'/><ellipse cx='27.5' cy='22.5' rx='4.2' ry='5.6' transform='rotate(-8 27.5 22.5)'/><ellipse cx='36.5' cy='22.5' rx='4.2' ry='5.6' transform='rotate(8 36.5 22.5)'/><ellipse cx='44.5' cy='30' rx='4.2' ry='5.4' transform='rotate(28 44.5 30)'/></g></defs><circle cx='32' cy='34' r='30' fill='%237a4700'/><circle cx='32' cy='32' r='30' fill='url(%23r)'/><circle cx='32' cy='32' r='29' fill='none' stroke='%23fff7' stroke-width='1.6' stroke-dasharray='1.2 1.6'/><circle cx='32' cy='32' r='25' fill='url(%23f)' stroke='%238a5400' stroke-width='1.4'/><circle cx='32' cy='32' r='23.6' fill='none' stroke='%23fff3b0' stroke-opacity='.7' stroke-width='.8'/><g fill='%237a4700' transform='translate(-.9 -.9)'><use href='%23p'/></g><g fill='%23fff1a0' transform='translate(.9 .9)'><use href='%23p'/></g><g fill='%23dca012'><use href='%23p'/></g><circle cx='32' cy='32' r='30' fill='url(%23h)'/></svg>") center / 100% 100% no-repeat; overflow: hidden;
+  filter: drop-shadow(0 1px 1.5px #0007); }
+.coin::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: linear-gradient(115deg, transparent 38%, #fffc 50%, transparent 62%) -160% 0 / 250% 100% no-repeat;
+  animation: coin-shine 5.5s ease-in-out infinite; }
+@keyframes coin-shine { 0%, 62% { background-position: -160% 0; } 85%, 100% { background-position: 160% 0; } }
+/* animaciones opcionales: agregar la clase al .coin (ej. al juntar un hueso) */
+.coin.pop { animation: coin-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+.coin.spin { animation: coin-spin .7s ease-in-out; }
+@keyframes coin-pop { 0% { transform: scale(1); } 35% { transform: scale(1.45) translateY(-12%); } 100% { transform: scale(1); } }
+@keyframes coin-spin { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
+@media (prefers-reduced-motion: reduce) { .coin::after { animation: none; } }
 .coins { display: inline-flex; align-items: baseline; gap: 6px; justify-content: center; font-size: 22px; margin-top: 22px;
   text-shadow: 0 1px 3px #0008; }
 .coins strong { font-size: 30px; }
@@ -126,3 +137,50 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
 .shop { overflow-y: auto; }
 .shop > *:not(.menu-sky) { position: relative; z-index: 1; }
 .shop .moon { top: 16%; right: 3%; opacity: .55; } /* más abajo y tenue: no tapa el contador de monedas */
+
+/* ---- menú: título y tarjetas ---- */
+.menu h1 { font-weight: 800; letter-spacing: -0.025em; color: transparent; background: linear-gradient(180deg, #fff 20%, #ffe6b8 62%, #ffb38a 100%);
+  -webkit-background-clip: text; background-clip: text; text-shadow: none; filter: drop-shadow(0 3px 10px #0008) drop-shadow(0 0 22px #ff006840); }
+.menu .dim { letter-spacing: 0.12em; text-transform: uppercase; font-size: 13px; color: #f3dcff; opacity: .9; margin: 0; }
+.card { position: relative; border: 1px solid #ffffff55; border-radius: 18px; background: linear-gradient(160deg, #ffffff30, #1a0f4a88 55%, #0b1e3dbb);
+  box-shadow: 0 14px 30px -12px #000a, 0 2px 0 #ffffff40 inset, 0 0 0 1px #0004; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  transition: transform .18s, box-shadow .18s, border-color .18s; }
+.card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(120deg, #ffffff40 0%, transparent 30%); opacity: .5; }
+.card:hover, .card:focus-visible { background: linear-gradient(160deg, #ffffff40, #2a1670aa 55%, #0b1e3dcc); border-color: #ff0068;
+  box-shadow: 0 20px 36px -12px #000b, 0 0 26px #ff006860, 0 2px 0 #ffffff55 inset; }
+.card-art { height: 124px; border-bottom: 1px solid #ffffff40; }
+.card-body strong { font-size: 18px; letter-spacing: 0.01em; text-shadow: 0 1px 3px #0008; }
+.card-body span { line-height: 1.35; }
+.menu .coins { padding: 4px 16px; border-radius: 999px; background: #0b1e3d55; border: 1px solid #ffffff35; align-items: center; justify-self: center; }
+
+/* ---- tienda: tarjetas de vidrio con peana ---- */
+.shop-card { position: relative; gap: 6px; padding: 10px 10px 12px; border-radius: 18px; border: 1px solid #ffffff50;
+  background: linear-gradient(165deg, #ffffff2e, #1d1250a0 45%, #0a1b3acc); box-shadow: 0 16px 28px -14px #000b, 0 1px 0 #ffffff55 inset;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.shop-first .shop-card { animation: shop-in .55s cubic-bezier(.2, .9, .3, 1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+@keyframes shop-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+.shop-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(125deg, #ffffff30 0%, transparent 28%); }
+.shop-card.on { border-color: #ff0068; box-shadow: 0 16px 28px -14px #000b, 0 0 0 1px #ff0068, 0 0 28px #ff006855, 0 1px 0 #ffffff55 inset; }
+.shop-card .shop-img { position: relative; border-radius: 12px; border: 1px solid #ffffff40; box-shadow: inset 0 -26px 40px -26px #0007, inset 0 0 0 1px #0003;
+  background: radial-gradient(ellipse at 50% 88%, #ffffff55 0%, transparent 55%), linear-gradient(#5aa9e8, #b8dcf5 70%, #e8d9bd 100%); }
+.shop-card[data-costume='pancho'] .shop-img { background: radial-gradient(ellipse at 50% 88%, #ffffff55, transparent 55%), linear-gradient(#f2a65a, #fde0a8 70%, #e8cfa0); }
+.shop-card[data-costume='unicornio'] .shop-img { background: radial-gradient(ellipse at 50% 88%, #ffffff66, transparent 55%), linear-gradient(#b48cf0, #f6c6e8 70%, #f3e1ef); }
+.shop-card[data-costume='gato'] .shop-img { background: radial-gradient(ellipse at 50% 88%, #ffffff55, transparent 55%), linear-gradient(#e87c52, #ffc9a0 70%, #ecd6b8); }
+.shop-card[data-costume='conejo'] .shop-img { background: radial-gradient(ellipse at 50% 88%, #ffffff66, transparent 55%), linear-gradient(#7fd0b4, #cdf1e1 70%, #e6efd9); }
+.shop-card[data-costume='tiburon'] .shop-img { background: radial-gradient(ellipse at 50% 88%, #ffffff44, transparent 55%), linear-gradient(#2a86c8, #7fd0ea 65%, #d8caa0); }
+.shop-card img { opacity: 0; transition: opacity .4s; }
+.shop-card img[src] { opacity: 1; }
+.shop-card > strong { font-size: 18px; letter-spacing: 0.01em; text-shadow: 0 1px 3px #0008; }
+.shop-card .price { display: inline-flex; align-items: center; padding: 2px 12px; border-radius: 999px; background: #00000040; border: 1px solid #ffffff30; font-size: 16px; }
+.shop-card.owned .price { color: #bff5c8; }
+.shop-card .badge { position: absolute; z-index: 2; top: 8px; left: 8px; font-style: normal; font-size: 12px; font-weight: 800; letter-spacing: .05em;
+  text-transform: uppercase; padding: 3px 9px; border-radius: 999px; color: #fff; background: #1e8e4ecc; border: 1px solid #ffffff60; box-shadow: 0 2px 6px #0006; }
+.shop-card .badge.on { background: #ff0068; }
+.shop-card button { transition: transform .12s, border-color .12s, background .12s; }
+.shop-card button:enabled:hover { transform: translateY(-1px); background: #ffffff24; }
+.shop-card button.buy { background: linear-gradient(#ff3d8b, #e60060); box-shadow: 0 4px 12px -4px #ff0068aa, 0 1px 0 #ffffff66 inset; }
+.shop-card button.buy:hover { background: linear-gradient(#ff5a9c, #ff0068); }
+.shop-head .coins { padding: 4px 16px; border-radius: 999px; background: #0b1e3d66; border: 1px solid #ffffff40; align-items: center; }
+@media (prefers-reduced-motion: reduce) { .shop-first .shop-card { animation: none; } }

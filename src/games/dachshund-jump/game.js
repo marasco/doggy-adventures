@@ -7,6 +7,7 @@ import { createAudio } from '../../shared/audio.js';
 import { loadBest, saveBest } from '../../shared/record.js';
 import { store } from '../../shared/store.js';
 import { createCurtain } from '../../shared/curtain.js';
+import { setupRenderer, addEnvironment, disposeEnvironment, createSun, followSun } from '../../shared/quality.js';
 
 const STEP = 1 / 120;
 const DOG_Z = 0.5;
@@ -18,15 +19,23 @@ export function start(container, { exit }) {
   // ---------- three ----------
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  setupRenderer(renderer, { exposure: 1.0 });
   renderer.domElement.className = 'game-canvas';
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 500);
+  addEnvironment(renderer, scene, { intensity: 0.45 });
+  // sol con sombras: los edificios (que se mecen) la proyectan sobre la calle y el perro sobre los techos
+  const sun = createSun({ color: 0xfff1d4, intensity: 2.6, offset: [-12, 20, 14], area: 60, far: 140 });
+  scene.add(sun, sun.target);
   const world = buildWorld(scene);
   world.attach(level);
   const dachshund = createDachshund(store.equipped());
   scene.add(dachshund.root);
+  dachshund.root.traverse((o) => {
+    if (o.isMesh) o.castShadow = true;
+  });
   const audio = createAudio();
 
   // ---------- HUD ----------
@@ -219,6 +228,7 @@ export function start(container, { exit }) {
     cam.x += (dog.x + 3 * dog.dir - cam.x) * k;
     cam.y += (Math.max(dog.y, 9) + 1.5 - cam.y) * k;
     world.update(cam.x, t);
+    followSun(sun, cam.x, cam.y - 2);
     const dist = Math.min(60, Math.max(21, 32 / camera.aspect));
     camera.position.set(cam.x, cam.y + 1.5, dist);
     camera.lookAt(cam.x, cam.y - 2.5, 0);
@@ -273,6 +283,16 @@ export function start(container, { exit }) {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', resize);
       audio.dispose();
+      world.dispose();
+      disposeEnvironment(scene);
+      sun.shadow.map?.dispose();
+      dachshund.root.traverse((o) => {
+        o.geometry?.dispose();
+        for (const m of [].concat(o.material || [])) {
+          m.map?.dispose();
+          m.dispose();
+        }
+      });
       renderer.dispose();
       renderer.domElement.remove();
       hud.remove();

@@ -5,7 +5,8 @@ import { loadBest, saveBest } from '../../shared/record.js';
 import { store } from '../../shared/store.js';
 import { createCurtain } from '../../shared/curtain.js';
 import { CFG, createRun, stepRun } from './runner.js';
-import { createCat } from './cats.js';
+import { createCat, disposeCats } from './cats.js';
+import { setupRenderer, addEnvironment, disposeEnvironment } from '../../shared/quality.js';
 import { buildRopeWorld } from './world.js';
 
 const STEP = 1 / 120;
@@ -15,15 +16,20 @@ const CAM_AHEAD = 6; // la cámara va por delante del perro: así se ven venir l
 export function start(container, { exit }) {
   // ---------- three ----------
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  setupRenderer(renderer, { exposure: 0.92 });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.domElement.className = 'game-canvas';
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 500);
+  addEnvironment(renderer, scene, { intensity: 0.45 });
   const world = buildRopeWorld(scene);
   const dachshund = createDachshund(store.equipped());
   scene.add(dachshund.root);
+  dachshund.root.traverse((o) => {
+    if (o.isMesh) o.castShadow = true; // el perro proyecta sombra sobre la soga
+  });
   const chaser = createCat(1, { fat: true }); // el gato gordo que te persigue
   scene.add(chaser.root);
   const audio = createAudio('rope');
@@ -277,6 +283,9 @@ export function start(container, { exit }) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('resize', resize);
       audio.dispose();
+      world.dispose();
+      disposeCats();
+      disposeEnvironment(scene);
       renderer.dispose();
       renderer.domElement.remove();
       hud.remove();

@@ -8,6 +8,9 @@ import { createRun, stepRun } from './swim.js';
 import { createShark } from './sharks.js';
 import { createHazard } from './hazards.js';
 import { buildSeaWorld, laneY } from './world.js';
+import { setupRenderer, addEnvironment, disposeEnvironment } from '../../shared/quality.js';
+import { disposeSharkAssets } from './sharks.js';
+import { disposeHazardAssets } from './hazards.js';
 
 const STEP = 1 / 120;
 const BEST_KEY = 'doggy-adventures:shark-sea:best';
@@ -23,6 +26,7 @@ const CAM_AHEAD = 8; // doggy queda en el tercio izquierdo: se ven venir los tib
 export function start(container, { exit }) {
   // ---------- three ----------
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  setupRenderer(renderer, { exposure: 1.0 });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.domElement.className = 'game-canvas';
   renderer.domElement.style.background = 'linear-gradient(#8fe3ff 0%, #2aa7d6 22%, #0b5a94 62%, #062d57 100%)';
@@ -30,6 +34,7 @@ export function start(container, { exit }) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 500);
+  addEnvironment(renderer, scene, { intensity: 0.6 });
   const world = buildSeaWorld(scene);
   const dachshund = createDachshund(store.equipped());
   scene.add(dachshund.root);
@@ -70,7 +75,13 @@ export function start(container, { exit }) {
   const hazardMeshes = new Map();
   let eat = null; // { id, t }: el tiburón que se está comiendo a doggy
   const sink = { x: 0, y: 0, vx: 0, vy: 0, g: 6, spin: 0, rate: 5 }; // doggy sale despedido / se hunde y gira al perder
-  let flash = null; // explosión de la mina: { mesh, t }
+  let flash = null; // explosión de la mina: { mesh, ring, t }
+  let shake = 0; // sacudida de cámara tras la explosión
+  let biteBurst = false;
+  const flashGeo = new THREE.SphereGeometry(1, 20, 14);
+  const flashMat = new THREE.MeshBasicMaterial({ color: 0xffa21f, transparent: true, opacity: 0.95, fog: false, blending: THREE.AdditiveBlending, depthWrite: false });
+  const ringGeo = new THREE.RingGeometry(0.85, 1, 48);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xcdf3ff, transparent: true, opacity: 0.8, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
   const cam = { x: CAM_AHEAD };
 
   function commitRecord() {
@@ -82,14 +93,33 @@ export function start(container, { exit }) {
     return false;
   }
 
+  function clearFlash() {
+    if (flash) {
+      scene.remove(flash.mesh);
+      scene.remove(flash.ring);
+      flash.mesh.material.dispose();
+      flash.ring.material.dispose();
+    }
+    flash = null;
+  }
+  function removeSharkMeshes() {
+    for (const { mesh, shark } of sharkMeshes.values()) {
+      scene.remove(mesh);
+      shark.dispose();
+    }
+    sharkMeshes.clear();
+    for (const { mesh, hz } of hazardMeshes.values()) {
+      scene.remove(mesh);
+      hz.dispose();
+    }
+    hazardMeshes.clear();
+  }
+
   // Mar nuevo desde el comienzo, con tiburones distintos.
   function newRun() {
     curtain.open();
     commitRecord();
-    for (const { mesh } of sharkMeshes.values()) scene.remove(mesh);
-    sharkMeshes.clear();
-    for (const { mesh } of hazardMeshes.values()) scene.remove(mesh);
-    hazardMeshes.clear();
+    removeSharkMeshes();
     eat = null;
     dachshund.root.scale.setScalar(1);
     dachshund.root.visible = true;
@@ -98,8 +128,9 @@ export function start(container, { exit }) {
     sink.x = sink.y = sink.vx = sink.vy = sink.spin = 0;
     sink.g = 6;
     sink.rate = 5;
-    if (flash) scene.remove(flash.mesh);
-    flash = null;
+    clearFlash();
+    shake = 0;
+    biteBurst = false;
     cam.x = CAM_AHEAD;
     state = 'playing';
   }
@@ -155,13 +186,15 @@ export function start(container, { exit }) {
     } else if (kind === 'mine') {
       // explosión: bola de fuego y doggy sale volando
       Object.assign(sink, { vx: -4, vy: 7, rate: 16 });
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 16, 12),
-        new THREE.MeshBasicMaterial({ color: 0xffa21f, transparent: true, opacity: 0.95, fog: false }),
-      );
+      const mesh = new THREE.Mesh(flashGeo, flashMat.clone());
       mesh.position.set(run.x, laneY(run.lane), 1);
       scene.add(mesh);
-      flash = { mesh, t: 0 };
+      const ring = new THREE.Mesh(ringGeo, ringMat.clone());
+      ring.position.copy(mesh.position);
+      scene.add(ring);
+      flash = { mesh, ring, t: 0 };
+      shake = 0.5;
+      world.burst(run.x, laneY(run.lane), 1, { n: 70, speed: 9, size: 1.6, spread: 0.6, life: 2.2 });
       audio.play('boom');
     } else if (kind === 'anchor') {
       Object.assign(sink, { vy: -2, g: 22, rate: 2 }); // el ancla lo aplasta y se hunde de golpe
@@ -169,7 +202,11 @@ export function start(container, { exit }) {
     } else if (kind === 'sword') {
       Object.assign(sink, { vx: -9, vy: 3, rate: 12 }); // el pez espada lo manda para atrás
       audio.play('yelp');
-    } else audio.play('yelp'); // medusa: te pica
+    } else {
+      audio.play('yelp'); // medusa: te pica
+      world.burst(run.x, laneY(run.lane), 1, { n: 14, speed: 2, size: 0.8 });
+    }
+    if (kind === 'sword' || kind === 'anchor') world.burst(run.x, laneY(run.lane), 1, { n: 22, speed: 4, size: 1 });
     audio.play('fall');
     if (newRecord) audio.play('record');
   }
@@ -216,6 +253,7 @@ export function start(container, { exit }) {
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
     renderer.setSize(w, h);
+    world.setPixelHeight(h * renderer.getPixelRatio());
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -282,8 +320,12 @@ export function start(container, { exit }) {
     if (flash) {
       const k = Math.min(1, flash.t / 0.5);
       flash.mesh.scale.setScalar(0.5 + k * 3.5);
-      flash.mesh.material.opacity = 0.95 * (1 - k);
+      flash.mesh.material.opacity = 0.95 * (1 - k) * (1 - k);
       flash.mesh.visible = k < 1;
+      const kr = Math.min(1, flash.t / 0.9);
+      flash.ring.scale.setScalar(0.6 + 7 * (1 - (1 - kr) * (1 - kr)));
+      flash.ring.material.opacity = 0.8 * (1 - kr);
+      flash.ring.visible = kr < 1;
     }
     // se inclina hacia donde nada: lane crece hacia abajo
     dachshund.root.rotation.z = dead ? sink.spin : Math.max(-0.6, Math.min(0.6, -run.laneVel * 0.09));
@@ -296,14 +338,26 @@ export function start(container, { exit }) {
       dachshund.root.rotation.z = e * 0.8;
       dachshund.root.visible = k < 1;
     }
+    if (state === 'playing') world.trail(run.x, y, dt);
+    if (eat && eat.t > 0.5 && !biteBurst) {
+      biteBurst = true;
+      world.burst(eat.sx - 1.4, eat.sy - 0.3, 0.3, { n: 26, speed: 3, size: 1.1 });
+    }
     dachshund.update(dt, { dir: 1, speed: state === 'playing' ? 8 : 2, grounded: true, vy: 0, time: t });
     syncSharks(dt);
 
     cam.x += (run.x + CAM_AHEAD - cam.x) * (1 - Math.exp(-dt * 8));
     world.update(cam.x, t, dt);
     const dist = Math.min(60, Math.max(24, 30 / camera.aspect));
-    camera.position.set(cam.x, 0, dist);
+    shake = Math.max(0, shake - dt);
+    const sk = shake * shake * 1.6;
+    camera.position.set(cam.x + Math.sin(t * 90) * sk, Math.cos(t * 77) * sk, dist);
     camera.lookAt(cam.x, 0, 0);
+    if (import.meta.env.DEV && window.__sea?.camOverride) {
+      const o = window.__sea.camOverride; // solo para pruebas: { x, y, z } mira a (x, y, 0)
+      camera.position.set(o.x, o.y, o.z);
+      camera.lookAt(o.x, o.y, 0);
+    }
 
     renderer.render(scene, camera);
     updateHud();
@@ -332,7 +386,7 @@ export function start(container, { exit }) {
     $('[data-msg]').innerHTML = msg;
   }
 
-  if (import.meta.env.DEV) window.__sea = { get run() { return run; } }; // solo para pruebas en desarrollo
+  if (import.meta.env.DEV) window.__sea = { get run() { return run; }, camOverride: null }; // solo para pruebas en desarrollo
 
   let prev = performance.now();
   function frame(now) {
@@ -355,6 +409,16 @@ export function start(container, { exit }) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('resize', resize);
       audio.dispose();
+      removeSharkMeshes();
+      clearFlash();
+      flashGeo.dispose();
+      flashMat.dispose();
+      ringGeo.dispose();
+      ringMat.dispose();
+      world.dispose();
+      disposeSharkAssets();
+      disposeHazardAssets();
+      disposeEnvironment(scene);
       renderer.dispose();
       renderer.domElement.remove();
       hud.remove();
