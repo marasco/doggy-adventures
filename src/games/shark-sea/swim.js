@@ -2,7 +2,8 @@
 // Doggy nada hacia +x por un mar con 3 carriles (renglones): arriba (0), medio (1) y abajo (2).
 // Cambia de carril con ↑ / ↓. Le vienen tiburones de frente, de a uno o de a dos (siempre queda un carril libre).
 // Cada tiburón esquivado = 1 punto y 1 moneda (en game.js). Si te toca uno (el tiburón se te come), perdés y se empieza de nuevo.
-// También suben medusas desde el fondo, dentro de las mismas olas (ocupan un carril al cruzarse): si te tocan, perdés; no dan puntos.
+// También hay medusas (suben), minas (flotan), anclas (caen) y peces espada (rápidos), dentro de las mismas olas
+// (ocupan un carril al cruzarse): si te tocan, perdés; no dan puntos. Se van desbloqueando con la dificultad.
 
 export const CFG = {
   lanes: 3,
@@ -16,12 +17,17 @@ export const CFG = {
   spawnAhead: 60,
   cleanup: 25,
   firstX: 30,
-  // medusas: suben desde el fondo y cruzan a doggy en un carril; si te tocan, perdés (no dan puntos)
-  jellyHalf: 0.8,
-  jellySpeed: 0.5, // derivan despacio hacia atrás
-  jellyStart: 3.7, // carril de donde salen (abajo de todo, entre la arena)
-  jellyOnly: 0.18, // probabilidad de que una ola de 1 sola cosa sea una medusa
-  jellyMixed: 0.4, // probabilidad de que una de las 2 cosas de una ola doble sea una medusa
+  // otros obstáculos (no dan puntos; si te tocan, perdés). Cada uno ocupa un carril al cruzarse con doggy, dentro de una ola:
+  //   jelly  = medusa: sube desde el fondo         mine  = mina marina: flota quieta
+  //   anchor = ancla: cae desde arriba              sword = pez espada: muy rápido y largo
+  hazards: {
+    jelly: { half: 0.8, speed: 0.5, from: 3.7, unlock: 0, weight: 3 }, // `from` = carril de donde viene (decimal)
+    mine: { half: 0.75, speed: 0, from: null, unlock: 0.1, weight: 2.5 },
+    anchor: { half: 0.7, speed: 0.5, from: -2.4, unlock: 0.25, weight: 2.5 },
+    sword: { half: 2.2, speed: 9, from: null, unlock: 0.4, weight: 2 },
+  },
+  specialOnly: [0.2, 0.45], // prob. de que una ola de 1 sola cosa sea un obstáculo especial: [al empezar, dificultad máxima]
+  specialMixed: [0.4, 0.8], // prob. de que una de las 2 cosas de una ola doble sea un obstáculo especial (la otra es tiburón)
 };
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -44,9 +50,9 @@ export function createRun(seed = (Math.random() * 2 ** 31) | 0) {
     laneVel: 0, // carriles/s (para inclinar al perro)
     speed: CFG.speedMin,
     sharks: [], // { id, x, lane, speed, done }
-    jellies: [], // { id, x, lane (decimal, va bajando = subiendo en pantalla), vy, speed }
-    nextJelly: 0,
-    hit: null, // { kind: 'shark' | 'jelly', id } de lo que te tocó
+    hazards: [], // { id, kind, x, lane (decimal), cross, vy, speed, half, ref }
+    nextHazard: 0,
+    hit: null, // { kind: 'shark' | 'jelly' | 'mine' | 'anchor' | 'sword', id } de lo que te tocó
     nextX: CFG.firstX,
     nextId: 0,
     prevFree: [0, 1, 2], // carriles libres de la ola anterior
@@ -58,6 +64,14 @@ export function createRun(seed = (Math.random() * 2 ** 31) | 0) {
 
 // 0 al empezar → 1 lejos. Gobierna velocidad, cantidad de tiburones y tiempo entre olas.
 export const progress = (run) => 1 - Math.exp(-run.x / CFG.speedRamp);
+
+// elige qué obstáculo especial sale, entre los ya desbloqueados por la dificultad
+function pickHazard(run, p) {
+  const open = Object.entries(CFG.hazards).filter(([, d]) => p >= d.unlock);
+  let r = run.rng() * open.reduce((sum, [, d]) => sum + d.weight, 0);
+  for (const [kind, d] of open) if ((r -= d.weight) < 0) return kind;
+  return open[0][0];
+}
 
 function spawn(run) {
   const p = progress(run);
@@ -80,23 +94,30 @@ function spawn(run) {
     run.prevFree = [0, 1, 2].filter((l) => !blocked.includes(l));
   }
   const sharkSpeed = lerp(2.5, 5, p);
-  // cada carril ocupado de la ola es un tiburón o (a veces) una medusa que sube y cruza a doggy justo en ese carril.
-  // Siempre hay al menos un tiburón por ola, salvo olas simples que a veces son una medusa sola.
-  const jellyIdx = n === 1 ? (run.rng() < CFG.jellyOnly ? 0 : -1) : run.rng() < CFG.jellyMixed ? Math.floor(run.rng() * 2) : -1;
+  // cada carril ocupado de la ola es un tiburón o (a veces) un obstáculo especial que cruza a doggy justo en ese carril.
+  // Siempre hay al menos un tiburón por ola, salvo olas simples que a veces son un obstáculo solo.
+  const [o0, o1] = CFG.specialOnly;
+  const [m0, m1] = CFG.specialMixed;
+  const specialIdx = n === 1 ? (run.rng() < lerp(o0, o1, p) ? 0 : -1) : run.rng() < lerp(m0, m1, p) ? Math.floor(run.rng() * 2) : -1;
   blocked.forEach((lane, i) => {
     const x = run.nextX + i * run.rng() * 1.5;
-    if (i === jellyIdx) {
-      // la medusa cruza a doggy en el mismo instante que un tiburón virtual (`ref`) que viaja por la ola:
-      // así no se desfasa aunque cambie la velocidad de nado
+    if (i === specialIdx) {
+      const kind = pickHazard(run, p);
+      const def = CFG.hazards[kind];
+      // el obstáculo cruza a doggy en el mismo instante que un tiburón virtual (`ref`) de la ola: no se desfasa
+      // aunque cambie la velocidad de nado
       const tj = (x - run.x) / (run.speed + sharkSpeed);
-      run.jellies.push({
-        id: run.nextJelly++,
+      const vy = def.from === null ? 0 : (def.from - lane) / tj; // carriles/s: sube (+) o cae (−) hacia su carril
+      run.hazards.push({
+        id: run.nextHazard++,
+        kind,
+        half: def.half,
         ref: { x, speed: sharkSpeed },
-        cross: lane, // carril que ocupa justo al cruzarse
-        vy: (CFG.jellyStart - lane) / tj, // carriles por segundo que sube
-        x: run.x + tj * (run.speed + CFG.jellySpeed),
-        lane: CFG.jellyStart,
-        speed: CFG.jellySpeed,
+        cross: lane,
+        vy,
+        speed: def.speed,
+        x: run.x + tj * (run.speed + def.speed),
+        lane: lane + vy * tj,
       });
     } else run.sharks.push({ id: run.nextId++, x, lane, speed: sharkSpeed, done: false });
   });
@@ -143,18 +164,18 @@ export function stepRun(run, input, dt) {
   }
   run.sharks = run.sharks.filter((s) => s.x > run.x - CFG.cleanup);
 
-  for (const j of run.jellies) {
-    j.ref.x -= j.ref.speed * dt;
-    const tau = (j.ref.x - run.x) / (run.speed + j.ref.speed); // segundos hasta cruzarse
-    j.x = run.x + tau * (run.speed + j.speed);
-    j.lane = j.cross + j.vy * tau; // sube de a poco: llega a `cross` justo en el cruce
-    if (Math.abs(j.x - run.x) < CFG.jellyHalf + CFG.dogHalf && Math.abs(j.lane - run.lane) < CFG.hitLane) {
+  for (const h of run.hazards) {
+    h.ref.x -= h.ref.speed * dt;
+    const tau = (h.ref.x - run.x) / (run.speed + h.ref.speed); // segundos hasta cruzarse
+    h.x = run.x + tau * (run.speed + h.speed);
+    h.lane = h.cross + h.vy * tau; // sube/cae de a poco: llega a `cross` justo en el cruce
+    if (Math.abs(h.x - run.x) < h.half + CFG.dogHalf && Math.abs(h.lane - run.lane) < CFG.hitLane) {
       run.dead = true;
-      run.hit = { kind: 'jelly', id: j.id };
+      run.hit = { kind: h.kind, id: h.id };
       events.push('hit');
       return events;
     }
   }
-  run.jellies = run.jellies.filter((j) => j.x > run.x - CFG.cleanup && j.lane > -3);
+  run.hazards = run.hazards.filter((h) => h.x > run.x - CFG.cleanup && h.lane > -4 && h.lane < 5);
   return events;
 }

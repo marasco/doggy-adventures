@@ -164,6 +164,10 @@ export function createAudio(track = 'city') {
       noise({ dur: 0.22, vol: 0.6, freq: 700 });
       tone({ type: 'sawtooth', from: 220, to: 60, dur: 0.25, vol: 0.35 });
     },
+    boom: () => {
+      noise({ dur: 0.55, vol: 0.9, freq: 450 });
+      tone({ type: 'sawtooth', from: 140, to: 35, dur: 0.5, vol: 0.5 });
+    },
     click: () => {
       tone({ type: 'square', from: 660, to: 880, dur: 0.07, vol: 0.18 });
       tone({ type: 'square', from: 990, dur: 0.09, vol: 0.14, delay: 0.06 });

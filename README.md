@@ -45,11 +45,12 @@ Récord propio en `localStorage`. La barra "Lava" avisa cuánto falta para que t
 Doggy nada en un mar con 3 carriles (renglones). ↑ ↓ / W S (o tocar arriba/abajo de la pantalla) para cambiar de carril.
 Le vienen tiburones de frente, de a uno o de a dos (siempre queda un carril libre) y cada vez más seguido y en mayor
 cantidad. Cada tiburón esquivado = 1 punto y 1 moneda; si te toca uno **se te come** (abre la boca, te traga y se va nadando)
-y empezás de nuevo (infinito). Además **suben medusas** desde el fondo, dentro de las mismas olas (cruzan a doggy en un carril
-como si fueran un tiburón); si te tocan, perdés, pero no dan puntos. Récord propio en `localStorage`.
+y empezás de nuevo (infinito). Además hay obstáculos que no dan puntos y se desbloquean con la dificultad, dentro de las
+mismas olas (cada uno cruza a doggy en un carril, como un tiburón): **medusas** (suben desde el fondo), **minas** (flotan
+quietas y explotan), **anclas** (caen desde arriba) y **peces espada** (rápidos). Si te toca cualquiera, perdés. Récord propio en `localStorage`.
 
 - `swim.js` — lógica pura: carriles, olas de tiburones (la ola siguiente siempre se puede alcanzar desde la anterior), dificultad por distancia.
-- `sharks.js` — modelo del tiburón (con mandíbula); `jellies.js` — modelo de la medusa; `world.js` — mar, rayos de luz, burbujas, algas, arena y las franjas de carril; `game.js` — bucle y HUD.
+- `sharks.js` — modelo del tiburón (con mandíbula); `hazards.js` — modelos de medusa, mina, ancla y pez espada; `world.js` — mar, rayos de luz, burbujas, algas, arena y las franjas de carril; `game.js` — bucle y HUD.
 
 ## Compartido (`src/shared/`)
 `store.js` (monedas y disfraces), `costumes.js` (catálogo), `audio.js` (efectos y música sintetizados con

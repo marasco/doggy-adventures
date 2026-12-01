@@ -6,11 +6,18 @@ import { store } from '../../shared/store.js';
 import { createCurtain } from '../../shared/curtain.js';
 import { createRun, stepRun } from './swim.js';
 import { createShark } from './sharks.js';
-import { createJelly } from './jellies.js';
+import { createHazard } from './hazards.js';
 import { buildSeaWorld, laneY } from './world.js';
 
 const STEP = 1 / 120;
 const BEST_KEY = 'doggy-adventures:shark-sea:best';
+const DEATH = {
+  shark: '¡Te comió un tiburón!',
+  jelly: '¡Te picó una medusa!',
+  mine: '¡Te explotó una mina!',
+  anchor: '¡Te aplastó un ancla!',
+  sword: '¡Te atravesó un pez espada!',
+};
 const CAM_AHEAD = 8; // doggy queda en el tercio izquierdo: se ven venir los tiburones
 
 export function start(container, { exit }) {
@@ -60,9 +67,10 @@ export function start(container, { exit }) {
   let raf = 0;
   const input = { up: false, down: false };
   const sharkMeshes = new Map(); // id → { shark, mesh }
-  const jellyMeshes = new Map();
+  const hazardMeshes = new Map();
   let eat = null; // { id, t }: el tiburón que se está comiendo a doggy
-  const sink = { y: 0, vy: 0, spin: 0 }; // doggy se hunde y gira al perder
+  const sink = { x: 0, y: 0, vx: 0, vy: 0, g: 6, spin: 0, rate: 5 }; // doggy sale despedido / se hunde y gira al perder
+  let flash = null; // explosión de la mina: { mesh, t }
   const cam = { x: CAM_AHEAD };
 
   function commitRecord() {
@@ -80,14 +88,18 @@ export function start(container, { exit }) {
     commitRecord();
     for (const { mesh } of sharkMeshes.values()) scene.remove(mesh);
     sharkMeshes.clear();
-    for (const { mesh } of jellyMeshes.values()) scene.remove(mesh);
-    jellyMeshes.clear();
+    for (const { mesh } of hazardMeshes.values()) scene.remove(mesh);
+    hazardMeshes.clear();
     eat = null;
     dachshund.root.scale.setScalar(1);
     dachshund.root.visible = true;
     run = createRun();
     newRecord = false;
-    sink.y = sink.vy = sink.spin = 0;
+    sink.x = sink.y = sink.vx = sink.vy = sink.spin = 0;
+    sink.g = 6;
+    sink.rate = 5;
+    if (flash) scene.remove(flash.mesh);
+    flash = null;
     cam.x = CAM_AHEAD;
     state = 'playing';
   }
@@ -134,12 +146,29 @@ export function start(container, { exit }) {
   function die() {
     state = 'dead';
     deadTimer = 1.8;
-    sink.y = 0;
-    sink.vy = 2.5;
+    const kind = run.hit?.kind;
+    Object.assign(sink, { x: 0, y: 0, vx: 0, vy: 2.5, g: 6, spin: 0, rate: 5 });
     newRecord = commitRecord();
-    if (run.hit?.kind === 'shark') {
+    if (kind === 'shark') {
       eat = { id: run.hit.id, t: 0, sx: 0, sy: 0 }; // el tiburón se lo come
       audio.play('bite');
+    } else if (kind === 'mine') {
+      // explosión: bola de fuego y doggy sale volando
+      Object.assign(sink, { vx: -4, vy: 7, rate: 16 });
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffa21f, transparent: true, opacity: 0.95, fog: false }),
+      );
+      mesh.position.set(run.x, laneY(run.lane), 1);
+      scene.add(mesh);
+      flash = { mesh, t: 0 };
+      audio.play('boom');
+    } else if (kind === 'anchor') {
+      Object.assign(sink, { vy: -2, g: 22, rate: 2 }); // el ancla lo aplasta y se hunde de golpe
+      audio.play('land');
+    } else if (kind === 'sword') {
+      Object.assign(sink, { vx: -9, vy: 3, rate: 12 }); // el pez espada lo manda para atrás
+      audio.play('yelp');
     } else audio.play('yelp'); // medusa: te pica
     audio.play('fall');
     if (newRecord) audio.play('record');
@@ -152,13 +181,15 @@ export function start(container, { exit }) {
       if (eat) {
         eat.t += STEP;
       } else {
-        sink.vy -= 6 * STEP;
+        sink.vy -= sink.g * STEP;
         sink.y += sink.vy * STEP;
-        sink.spin += STEP * 5;
+        sink.x += sink.vx * STEP;
+        sink.spin += STEP * sink.rate;
+        if (flash) flash.t += STEP;
       }
       // el resto del mar sigue su camino (y el tiburón, ya con doggy adentro, se va nadando)
       for (const s of run.sharks) s.x -= (s.speed + (eat && s.id === eat.id && eat.t > 0.65 ? 6 : 0)) * STEP;
-      for (const j of run.jellies) {
+      for (const j of run.hazards) {
         j.x -= j.speed * STEP;
         j.lane -= j.vy * STEP;
       }
@@ -222,22 +253,23 @@ export function start(container, { exit }) {
     }
     // medusas
     const aliveJ = new Set();
-    for (const j of run.jellies) {
+    for (const j of run.hazards) {
       aliveJ.add(j.id);
-      let entry = jellyMeshes.get(j.id);
+      let entry = hazardMeshes.get(j.id);
       if (!entry) {
-        const jelly = createJelly();
-        scene.add(jelly.root);
-        entry = { jelly, mesh: jelly.root };
-        jellyMeshes.set(j.id, entry);
+        const hz = createHazard(j.kind);
+        if (j.kind === 'sword') hz.root.rotation.y = Math.PI; // nada hacia -x, como los tiburones
+        scene.add(hz.root);
+        entry = { hz, mesh: hz.root };
+        hazardMeshes.set(j.id, entry);
       }
-      entry.mesh.position.set(j.x, laneY(j.lane), 0);
-      entry.jelly.update(t);
+      entry.mesh.position.set(j.x, laneY(j.lane) + (j.kind === 'mine' ? Math.sin(t * 2 + j.id) * 0.18 : 0), 0);
+      entry.hz.update(t);
     }
-    for (const [id, { mesh }] of jellyMeshes) {
+    for (const [id, { mesh }] of hazardMeshes) {
       if (!aliveJ.has(id)) {
         scene.remove(mesh);
-        jellyMeshes.delete(id);
+        hazardMeshes.delete(id);
       }
     }
   }
@@ -246,7 +278,13 @@ export function start(container, { exit }) {
     const dead = state === 'dead';
     const bob = Math.sin(t * 4) * 0.12;
     const y = laneY(run.lane) + bob + (dead ? sink.y : 0);
-    dachshund.root.position.set(run.x, y, 0.5);
+    dachshund.root.position.set(run.x + (dead ? sink.x : 0), y, 0.5);
+    if (flash) {
+      const k = Math.min(1, flash.t / 0.5);
+      flash.mesh.scale.setScalar(0.5 + k * 3.5);
+      flash.mesh.material.opacity = 0.95 * (1 - k);
+      flash.mesh.visible = k < 1;
+    }
     // se inclina hacia donde nada: lane crece hacia abajo
     dachshund.root.rotation.z = dead ? sink.spin : Math.max(-0.6, Math.min(0.6, -run.laneVel * 0.09));
     if (dead && eat && eat.sx) {
@@ -284,10 +322,10 @@ export function start(container, { exit }) {
     if (state === 'ready') {
       msg = `<h1>Mar de tiburones</h1>
         <p>Doggy nada en el mar y le vienen tiburones de frente. Cambiá de carril con ↑ y ↓.</p>
-        <p class="dim">Cada tiburón esquivado es un punto y una moneda. Cada vez vienen más y más seguido, y también suben medusas desde el fondo. Si te toca un tiburón te come, y si te toca una medusa te pica: empezás de nuevo${best ? ` (récord: ${best})` : ''}.</p>
+        <p class="dim">Cada tiburón esquivado es un punto y una moneda. Cada vez vienen más y más seguido, y con el tiempo se suman medusas, minas, anclas y peces espada. Si te toca cualquiera, empezás de nuevo${best ? ` (récord: ${best})` : ''}.</p>
         <p class="dim">Apretá ESPACIO para empezar</p>`;
     } else if (state === 'dead') {
-      msg = `<h1>${newRecord ? '¡Nuevo récord!' : run.hit?.kind === 'jelly' ? '¡Te picó una medusa!' : '¡Te comió un tiburón!'}</h1>
+      msg = `<h1>${newRecord ? '¡Nuevo récord!' : DEATH[run.hit?.kind] || '¡Perdiste!'}</h1>
         <p>${run.score} ${run.score === 1 ? 'tiburón esquivado' : 'tiburones esquivados'} · récord ${best}</p>
         <p class="dim">Volvés al comienzo…</p>`;
     }

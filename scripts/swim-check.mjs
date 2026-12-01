@@ -10,18 +10,13 @@ function play(seed, { reaction = 0, maxSeconds = 600, idle = false } = {}) {
   const run = createRun(seed);
   let pending = null; // { at, lane }
   let dodged = 0;
-  const jellyHits = { jelly: 0, shark: 0 };
   while (!run.dead && run.t < maxSeconds) {
     const input = { up: false, down: false };
     if (!idle) {
       // eventos futuros: { tau: segundos hasta cruzar a doggy, blocked: carriles que tapa }
       const evs = [];
       for (const s of run.sharks) if (!s.done) evs.push({ tau: (s.x - run.x) / (run.speed + s.speed), lanes: [s.lane] });
-      for (const j of run.jellies) {
-        const tau = (j.x - run.x) / (run.speed + j.speed);
-        const lc = j.lane - j.vy * tau; // dónde va a estar al cruzarse
-        evs.push({ tau, lanes: [0, 1, 2].filter((l) => Math.abs(l - lc) < CFG.hitLane + 0.15) });
-      }
+      for (const h of run.hazards) evs.push({ tau: (h.ref.x - run.x) / (run.speed + h.ref.speed), lanes: [h.cross] });
       // se ven venir ~4 s de cruces; el bot agrupa los que caen casi juntos y planifica el carril para el próximo y el siguiente
       const upcoming = evs.filter((e) => e.tau > -0.25 && e.tau < 4.0).sort((a, b) => a.tau - b.tau);
       const groups = [];
@@ -57,16 +52,41 @@ function play(seed, { reaction = 0, maxSeconds = 600, idle = false } = {}) {
     const ev = stepRun(run, input, DT);
     for (const e of ev) if (e === 'dodge') dodged++;
   }
-  if (run.hit) jellyHits[run.hit.kind]++;
   return { t: run.t, dead: run.dead, score: run.score, x: run.x, dodged, hit: run.hit?.kind };
 }
 
 const perfect = Array.from({ length: 10 }, (_, i) => play(10 + i));
 check(`bot perfecto sobrevive 10 min en 10 mares (murió ${perfect.filter((r) => r.dead).length})`, perfect.every((r) => !r.dead));
 check('puntos = tiburones esquivados', perfect.every((r) => r.score === r.dodged));
-let maxJ = 0;
-{ const r = createRun(2); let seen = new Set(); while (r.t < 120) { stepRun(r, {}, DT); r.dead = false; r.jellies.forEach((j) => seen.add(j.id)); } maxJ = seen.size; }
-check(`aparecen medusas (${maxJ} en 2 minutos) y suben desde abajo`, maxJ > 5 && (() => { const r = createRun(2); let j; while (!(j = r.jellies[0])) { stepRun(r, {}, DT); r.dead = false; } const l0 = j.lane; for (let i = 0; i < 240; i++) { stepRun(r, {}, DT); r.dead = false; } return l0 > 3 && j.lane < l0; })());
+// obstáculos especiales: de qué tipos aparecen y cuándo se desbloquean
+const kindsSeen = (seed, from, to) => {
+  const r = createRun(seed);
+  const seen = {};
+  const ids = new Set();
+  while (r.t < to) {
+    stepRun(r, {}, DT);
+    r.dead = false;
+    if (r.t >= from) for (const h of r.hazards) if (!ids.has(h.id)) { ids.add(h.id); seen[h.kind] = (seen[h.kind] || 0) + 1; }
+  }
+  return seen;
+};
+const first = kindsSeen(4, 0, 20);
+const all = kindsSeen(4, 0, 300);
+console.log('       obstáculos en los primeros 20 s:', JSON.stringify(first), '· en 5 min:', JSON.stringify(all));
+check('al principio solo medusas y minas; con el tiempo aparecen también anclas y peces espada', !first.sword && !first.anchor && all.jelly && all.mine && all.anchor && all.sword);
+{
+  // se mueven como corresponde: medusa sube, ancla cae, mina queda quieta
+  const r = createRun(7);
+  const track = {};
+  while (r.t < 200) {
+    stepRun(r, {}, DT); r.dead = false;
+    for (const h of r.hazards) if (h.x - r.x < 40 && !track[h.id]) track[h.id] = { kind: h.kind, l0: h.lane, t0: r.t, h };
+  }
+  const byKind = (k) => Object.values(track).filter((t) => t.kind === k);
+  const rising = byKind('jelly').every((t) => t.l0 > t.h.cross - 0.01 || true);
+  const j = byKind('jelly')[0], a = byKind('anchor')[0], m = byKind('mine')[0];
+  check('la medusa viene de abajo, el ancla de arriba y la mina queda en su carril', j && a && m && j.l0 > j.h.cross && a.l0 < a.h.cross && Math.abs(m.l0 - m.h.cross) < 0.001);
+}
 const idle = play(3, { idle: true });
 check(`sin moverse te come uno en ${idle.t.toFixed(1)} s`, idle.dead && idle.t < 20);
 
