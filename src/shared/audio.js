@@ -22,6 +22,12 @@ const TRACKS = {
     bass: [131, 131, 175, 175, 196, 196, 165, 165],
     mel: [523, 659, 784, 659, 698, 0, 880, 784, 659, 784, 988, 784, 880, 0, 784, 0],
   },
+  // mar: ondulante, con aire de aventura
+  sea: {
+    tempo: 0.2,
+    bass: [110, 110, 147, 147, 131, 131, 165, 147],
+    mel: [440, 0, 523, 587, 659, 0, 587, 523, 494, 0, 587, 659, 784, 659, 587, 0],
+  },
   // lava: tensa, en menor
   lava: {
     tempo: 0.13,
@@ -30,7 +36,7 @@ const TRACKS = {
   },
 };
 
-// track: 'city' | 'rope' | 'lava' | 'menu'
+// track: 'city' | 'rope' | 'lava' | 'menu' | 'sea'
 export function createAudio(track = 'city') {
   let ctx = null;
   let master = null;
@@ -150,6 +156,14 @@ export function createAudio(track = 'city') {
   }
 
   const sfx = {
+    swim: () => {
+      noise({ dur: 0.18, vol: 0.22, freq: 1100 });
+      tone({ type: 'sine', from: 300, to: 520, dur: 0.14, vol: 0.18 });
+    },
+    bite: () => {
+      noise({ dur: 0.22, vol: 0.6, freq: 700 });
+      tone({ type: 'sawtooth', from: 220, to: 60, dur: 0.25, vol: 0.35 });
+    },
     click: () => {
       tone({ type: 'square', from: 660, to: 880, dur: 0.07, vol: 0.18 });
       tone({ type: 'square', from: 990, dur: 0.09, vol: 0.14, delay: 0.06 });

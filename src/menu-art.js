@@ -41,6 +41,21 @@ const SCENES = {
     <path d="M12 50 Q130 66 248 50" stroke="#d9b98a" stroke-width="1.2" stroke-dasharray="4 3" fill="none"/>
     ${dog(88, 35, 0.62, 2)}
     <g transform="translate(205 34)"><ellipse cx="9" cy="14" rx="9" ry="8" fill="#f39b3a"/><circle cx="9" cy="5" r="6" fill="#f39b3a"/><path d="M4 0 6 -5 9 0M9 0 12 -5 14 0" fill="#f39b3a"/><circle cx="7" cy="4" r="1" fill="#111"/><circle cx="12" cy="4" r="1" fill="#111"/></g>`,
+  // perro nadando con un tiburón de frente
+  'shark-sea': `
+    <defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fe3ff"/><stop offset=".3" stop-color="#2aa7d6"/><stop offset="1" stop-color="#083a6b"/></linearGradient></defs>
+    <rect width="260" height="130" fill="url(#sea)"/>
+    <path d="M0 14 Q16 8 32 14 T64 14 T96 14 T128 14 T160 14 T192 14 T224 14 T260 14 V0 H0Z" fill="#d8f8ff"/>
+    <rect y="40" width="260" height="22" fill="#fff" opacity=".07"/><rect y="68" width="260" height="22" fill="#fff" opacity=".07"/>
+    <path d="M0 122 Q60 110 130 120 T260 116 V130 H0Z" fill="#d9c48a"/>
+    <path d="M30 124 q-6 -22 2 -34 q2 14 6 34z M42 124 q4 -18 -1 -30 q8 12 5 30z" fill="#2f9e5b"/>
+    <circle cx="40" cy="30" r="3" fill="#fff" opacity=".5"/><circle cx="120" cy="96" r="2.5" fill="#fff" opacity=".5"/><circle cx="224" cy="60" r="3.5" fill="#fff" opacity=".5"/>
+    ${dog(34, 38, 0.6, -4)}
+    <g transform="translate(236 76) scale(-1 1)">
+      <path d="M0 14 Q40 -6 76 14 Q40 34 0 14Z" fill="#6f8fa8"/><path d="M6 16 Q40 30 74 16 Q40 36 6 16Z" fill="#eef5f8"/>
+      <path d="M30 4 L40 -12 L50 5Z" fill="#56768e"/><path d="M0 14 L-14 2 L-12 26Z" fill="#56768e"/>
+      <circle cx="62" cy="11" r="2.2" fill="#111"/><path d="M60 21 l2 5 l3 -5 l3 5 l3 -5" stroke="#fff" stroke-width="1.6" fill="none"/>
+    </g>`,
   // perro hundiéndose en la lava
   'lava-rush': `
     <defs>
