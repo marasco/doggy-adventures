@@ -3,91 +3,95 @@ import catUrl from '../assets/sounds/gatito1.mp3';
 
 // Sonido con Web Audio: los efectos y la música se sintetizan; solo el ladrido y el maullido son archivos mp3 (src/assets/sounds). El AudioContext se crea en el primer gesto del usuario.
 const TRACKS = {
-  // ciudad: serena, do mayor (do – sol – la menor – fa)
+  // ciudad: tranquila pero con ritmo, do mayor (do – sol – la menor – fa)
   city: {
-    tempo: 0.38,
+    tempo: 0.28,
     gain: 0.22,
-    bass: [131, 0, 0, 0, 98, 0, 0, 0, 110, 0, 0, 0, 87, 0, 0, 0], // un bajo por compás (cada 8 pasos)
+    bass: [131, 0, 196, 0, 98, 0, 147, 0, 110, 0, 165, 0, 87, 0, 130, 0], // fundamental y quinta en cada compás
     bassType: 'sine',
-    bassVol: 0.42,
-    bassLen: 7,
-    bassAttack: 0.25,
-    mel: [523, 0, 659, 0, 784, 0, 659, 0, 587, 0, 784, 0, 659, 0, 587, 0, 659, 0, 880, 0, 784, 0, 659, 0, 523, 0, 587, 0, 659, 0, 0, 0],
-    melType: 'sine',
-    melVol: 0.2,
-    melLen: 3,
-    melAttack: 0.03,
-    pad: [[262, 330, 392], [196, 247, 294], [220, 262, 330], [175, 220, 262]], // un acorde por compás
-    padVol: 0.07,
-  },
-  // cuerda floja: liviana y tranquila, sol mayor (sol – mi menor – do – re)
-  rope: {
-    tempo: 0.32,
-    gain: 0.22,
-    bass: [98, 0, 0, 0, 82, 0, 0, 0, 131, 0, 0, 0, 73, 0, 0, 0], // un bajo por compás (cada 8 pasos)
-    bassType: 'sine',
-    bassVol: 0.42,
-    bassLen: 7,
-    bassAttack: 0.25,
-    mel: [784, 0, 880, 0, 784, 0, 659, 0, 659, 0, 784, 0, 988, 0, 784, 0, 659, 0, 784, 0, 659, 0, 523, 0, 587, 0, 740, 0, 880, 0, 740, 0],
-    melType: 'sine',
-    melVol: 0.2,
-    melLen: 3,
-    melAttack: 0.03,
-    pad: [[196, 247, 294], [165, 196, 247], [262, 330, 392], [147, 185, 220]], // un acorde por compás
-    padVol: 0.07,
-  },
-  // lava: calma pero con un toque de misterio, la menor (la menor – fa – do – sol)
-  lava: {
-    tempo: 0.4,
-    gain: 0.2,
-    bass: [110, 0, 0, 0, 87, 0, 0, 0, 131, 0, 0, 0, 98, 0, 0, 0], // un bajo por compás (cada 8 pasos)
-    bassType: 'sine',
-    bassVol: 0.42,
-    bassLen: 7,
-    bassAttack: 0.25,
-    mel: [659, 0, 784, 0, 659, 0, 587, 0, 523, 0, 587, 0, 659, 0, 0, 0, 784, 0, 659, 0, 523, 0, 659, 0, 587, 0, 659, 0, 587, 0, 0, 0],
+    bassVol: 0.45,
+    bassLen: 3.5,
+    bassAttack: 0.02,
+    mel: [523, 659, 784, 659, 523, 659, 784, 0, 587, 784, 880, 784, 587, 784, 988, 0, 659, 880, 784, 659, 523, 659, 880, 0, 523, 698, 880, 698, 523, 587, 659, 0],
     melType: 'triangle',
-    melVol: 0.16,
-    melLen: 3,
-    melAttack: 0.03,
-    pad: [[220, 262, 330], [175, 220, 262], [262, 330, 392], [196, 247, 294]], // un acorde por compás
-    padVol: 0.07,
+    melVol: 0.19,
+    melLen: 2,
+    melAttack: 0.01,
+    pad: [[262, 330, 392], [196, 247, 294], [220, 262, 330], [175, 220, 262]], // un acorde por compás
+    padVol: 0.06,
+    perc: 0.05, // golpecito suave de ritmo
   },
-  // mar: flotante y soñadora, re (re – do – sol – re)
-  sea: {
-    tempo: 0.44,
+  // cuerda floja: liviana y alegre, sol mayor (sol – mi menor – do – re)
+  rope: {
+    tempo: 0.24,
     gain: 0.22,
-    bass: [73, 0, 0, 0, 65, 0, 0, 0, 98, 0, 0, 0, 73, 0, 0, 0], // un bajo por compás (cada 8 pasos)
+    bass: [98, 0, 147, 0, 82, 0, 123, 0, 131, 0, 196, 0, 73, 0, 110, 0], // fundamental y quinta en cada compás
     bassType: 'sine',
-    bassVol: 0.42,
-    bassLen: 7,
-    bassAttack: 0.25,
-    mel: [880, 0, 740, 0, 587, 0, 740, 0, 784, 0, 659, 0, 523, 0, 0, 0, 784, 0, 988, 0, 784, 0, 587, 0, 740, 0, 587, 0, 0, 0, 0, 0],
-    melType: 'sine',
-    melVol: 0.2,
-    melLen: 3,
-    melAttack: 0.03,
-    pad: [[147, 185, 220], [262, 330, 392], [196, 247, 294], [147, 185, 220]], // un acorde por compás
-    padVol: 0.07,
+    bassVol: 0.45,
+    bassLen: 3.5,
+    bassAttack: 0.02,
+    mel: [784, 880, 784, 659, 587, 659, 784, 0, 659, 784, 988, 784, 659, 784, 659, 0, 659, 784, 1047, 784, 659, 523, 659, 0, 740, 880, 740, 587, 740, 880, 740, 0],
+    melType: 'triangle',
+    melVol: 0.19,
+    melLen: 2,
+    melAttack: 0.01,
+    pad: [[196, 247, 294], [165, 196, 247], [262, 330, 392], [147, 185, 220]], // un acorde por compás
+    padVol: 0.06,
+    perc: 0.05, // golpecito suave de ritmo
   },
-  // menú: relajante, notas suaves tipo campanita sobre acordes largos
-  menu: {
-    // relajante: lento, notas suaves tipo campanita/kalimba sobre acordes largos (pentatónica de do mayor)
-    tempo: 0.42,
-    gain: 0.26,
-    bass: [131, 0, 0, 0, 110, 0, 0, 0, 87, 0, 0, 0, 98, 0, 0, 0], // un bajo por compás (pasos pares), 0 = silencio
+  // lava: con pulso y algo de tensión, la menor (la menor – fa – do – sol)
+  lava: {
+    tempo: 0.3,
+    gain: 0.21,
+    bass: [110, 0, 165, 0, 87, 0, 130, 0, 131, 0, 196, 0, 98, 0, 147, 0], // fundamental y quinta en cada compás
     bassType: 'sine',
-    bassVol: 0.42,
-    bassLen: 7,
-    bassAttack: 0.25,
-    mel: [659, 0, 784, 0, 880, 0, 784, 0, 659, 0, 587, 0, 523, 0, 0, 0, 587, 0, 659, 0, 784, 0, 659, 0, 587, 0, 523, 0, 0, 0, 0, 0],
+    bassVol: 0.45,
+    bassLen: 3.5,
+    bassAttack: 0.02,
+    mel: [659, 784, 659, 587, 659, 784, 880, 0, 698, 880, 698, 523, 587, 698, 880, 0, 784, 659, 523, 659, 784, 1047, 784, 0, 587, 784, 988, 784, 587, 659, 587, 0],
+    melType: 'triangle',
+    melVol: 0.17,
+    melLen: 2,
+    melAttack: 0.01,
+    pad: [[220, 262, 330], [175, 220, 262], [262, 330, 392], [196, 247, 294]], // un acorde por compás
+    padVol: 0.06,
+    perc: 0.05, // golpecito suave de ritmo
+  },
+  // mar: fluido, con movimiento, re (re – do – sol – re)
+  sea: {
+    tempo: 0.34,
+    gain: 0.22,
+    bass: [73, 0, 110, 0, 65, 0, 98, 0, 98, 0, 147, 0, 73, 0, 110, 0], // fundamental y quinta en cada compás
+    bassType: 'sine',
+    bassVol: 0.45,
+    bassLen: 3.5,
+    bassAttack: 0.02,
+    mel: [740, 880, 740, 587, 740, 880, 740, 0, 784, 659, 523, 659, 784, 659, 523, 0, 784, 988, 784, 587, 784, 988, 784, 0, 880, 740, 587, 740, 880, 740, 587, 0],
+    melType: 'triangle',
+    melVol: 0.19,
+    melLen: 2,
+    melAttack: 0.01,
+    pad: [[147, 185, 220], [262, 330, 392], [196, 247, 294], [147, 185, 220]], // un acorde por compás
+    padVol: 0.06,
+    perc: 0.05, // golpecito suave de ritmo
+  },
+  // menú: amable y con un poco de ritmo (do – la menor – fa – sol)
+  menu: {
+    tempo: 0.32,
+    gain: 0.26,
+    bass: [131, 0, 196, 0, 110, 0, 165, 0, 87, 0, 130, 0, 98, 0, 147, 0], // fundamental y quinta en cada compás
+    bassType: 'sine',
+    bassVol: 0.45,
+    bassLen: 3.5,
+    bassAttack: 0.02,
+    mel: [659, 784, 880, 784, 659, 784, 659, 0, 659, 587, 523, 587, 659, 523, 587, 0, 698, 784, 880, 784, 698, 784, 659, 0, 587, 784, 659, 587, 523, 587, 659, 0],
     melType: 'sine',
-    melVol: 0.2,
-    melLen: 3,
-    melAttack: 0.03,
-    pad: [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]], // un acorde cada 8 pasos
-    padVol: 0.07,
+    melVol: 0.21,
+    melLen: 2,
+    melAttack: 0.01,
+    pad: [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]], // un acorde por compás
+    padVol: 0.06,
+    perc: 0.05, // golpecito suave de ritmo
   },
 };
 
@@ -210,6 +214,7 @@ export function createAudio(track = 'city') {
       }
       const m = MEL[step % MEL.length];
       if (m) tone({ type: TR.melType || 'square', from: m, dur: TEMPO * (TR.melLen || 0.8), vol: TR.melVol ?? 0.18, delay: d, dest: musicGain, attack: TR.melAttack || 0 });
+      if (TR.perc && step % 2 === 0) noise({ dur: 0.05, vol: TR.perc * (step % 8 === 0 ? 1.6 : 1), freq: 6500, delay: d });
       if (TR.pad && step % 8 === 0) {
         const chord = TR.pad[(step / 8) % TR.pad.length];
         for (const f of chord) tone({ type: 'sine', from: f, dur: TEMPO * 8.5, vol: TR.padVol ?? 0.07, delay: d, dest: musicGain, attack: 1.2 });
