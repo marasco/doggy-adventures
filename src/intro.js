@@ -2,14 +2,14 @@ import logoUrl from './assets/studios-logo.png';
 import introSoundUrl from './assets/sounds/intro.mp3';
 
 // Presentación de la marca (como el logo de un estudio al abrir un juego): fondo negro, el logo aparece con un fade in
-// suave, se queda y se apaga con un fade out, con un sonido de entrada. Dura 5 s y se puede saltear tocando o con una tecla.
+// suave, se queda y se apaga con un fade out, con un sonido de entrada. Dura 3 s y se puede saltear tocando o con una tecla.
 //
 // Los navegadores no dejan sonar nada antes del primer toque del usuario. Por eso se intenta reproducir el sonido directo
 // y, si el navegador lo bloquea, se muestra una pantalla negra "Tocá para empezar": el toque desbloquea el audio (también el
 // de la música del menú) y arranca la presentación.
-const FADE_OUT = 900; // ms de fade out del negro (el menú ya está armado debajo)
-const TOTAL = 5000; // ms hasta que desaparece del todo
-const SOUND_FADE = 800; // ms en los que baja el volumen del sonido al final
+const FADE_OUT = 700; // ms de fade out del negro (el menú ya está armado debajo)
+const TOTAL = 3000; // ms hasta que desaparece del todo
+const SOUND_FADE = 400; // ms en los que baja el volumen del sonido al final
 
 // onReveal: se llama cuando empieza el fade out (acá se arma el menú, que queda debajo y se va descubriendo).
 // Devuelve una promesa que se resuelve cuando la presentación terminó.
