@@ -5,6 +5,7 @@ import { store } from './shared/store.js';
 import { createAudio } from './shared/audio.js';
 import { cardArt } from './menu-art.js';
 import { createCurtain } from './shared/curtain.js';
+import { playIntro } from './intro.js';
 
 const app = document.getElementById('app');
 let running = null;
@@ -136,4 +137,6 @@ function launch(id) {
 }
 
 const wanted = new URLSearchParams(location.search).get('game');
-wanted ? launch(wanted) : showMenu();
+if (wanted) launch(wanted);
+else if (new URLSearchParams(location.search).has('nointro')) showMenu();
+else playIntro({ onReveal: showMenu }); // presentación de la marca; el menú se arma cuando empieza a desvanecerse

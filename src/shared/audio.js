@@ -3,36 +3,91 @@ import catUrl from '../assets/sounds/gatito1.mp3';
 
 // Sonido con Web Audio: los efectos y la música se sintetizan; solo el ladrido y el maullido son archivos mp3 (src/assets/sounds). El AudioContext se crea en el primer gesto del usuario.
 const TRACKS = {
-  // ciudad: tranquila
+  // ciudad: serena, do mayor (do – sol – la menor – fa)
   city: {
-    tempo: 0.2,
-    bass: [110, 110, 165, 110, 147, 147, 196, 147],
-    mel: [440, 0, 523, 440, 659, 0, 587, 523, 440, 0, 523, 587, 659, 587, 523, 0],
+    tempo: 0.38,
+    gain: 0.22,
+    bass: [131, 0, 0, 0, 98, 0, 0, 0, 110, 0, 0, 0, 87, 0, 0, 0], // un bajo por compás (cada 8 pasos)
+    bassType: 'sine',
+    bassVol: 0.42,
+    bassLen: 7,
+    bassAttack: 0.25,
+    mel: [523, 0, 659, 0, 784, 0, 659, 0, 587, 0, 784, 0, 659, 0, 587, 0, 659, 0, 880, 0, 784, 0, 659, 0, 523, 0, 587, 0, 659, 0, 0, 0],
+    melType: 'sine',
+    melVol: 0.2,
+    melLen: 3,
+    melAttack: 0.03,
+    pad: [[262, 330, 392], [196, 247, 294], [220, 262, 330], [175, 220, 262]], // un acorde por compás
+    padVol: 0.07,
   },
-  // cuerda floja: marcha de circo, más rápida
+  // cuerda floja: liviana y tranquila, sol mayor (sol – mi menor – do – re)
   rope: {
-    tempo: 0.15,
-    bass: [131, 196, 131, 196, 147, 220, 196, 196],
-    mel: [523, 0, 523, 659, 784, 0, 784, 659, 587, 0, 587, 698, 880, 0, 784, 0],
+    tempo: 0.32,
+    gain: 0.22,
+    bass: [98, 0, 0, 0, 82, 0, 0, 0, 131, 0, 0, 0, 73, 0, 0, 0], // un bajo por compás (cada 8 pasos)
+    bassType: 'sine',
+    bassVol: 0.42,
+    bassLen: 7,
+    bassAttack: 0.25,
+    mel: [784, 0, 880, 0, 784, 0, 659, 0, 659, 0, 784, 0, 988, 0, 784, 0, 659, 0, 784, 0, 659, 0, 523, 0, 587, 0, 740, 0, 880, 0, 740, 0],
+    melType: 'sine',
+    melVol: 0.2,
+    melLen: 3,
+    melAttack: 0.03,
+    pad: [[196, 247, 294], [165, 196, 247], [262, 330, 392], [147, 185, 220]], // un acorde por compás
+    padVol: 0.07,
   },
-  // menú: alegre y tranquila, en mayor
-  menu: {
-    tempo: 0.24,
-    gain: 0.3, // el menú suena más fuerte que la música de los juegos
-    bass: [131, 131, 175, 175, 196, 196, 165, 165],
-    mel: [523, 659, 784, 659, 698, 0, 880, 784, 659, 784, 988, 784, 880, 0, 784, 0],
-  },
-  // mar: ondulante, con aire de aventura
-  sea: {
-    tempo: 0.2,
-    bass: [110, 110, 147, 147, 131, 131, 165, 147],
-    mel: [440, 0, 523, 587, 659, 0, 587, 523, 494, 0, 587, 659, 784, 659, 587, 0],
-  },
-  // lava: tensa, en menor
+  // lava: calma pero con un toque de misterio, la menor (la menor – fa – do – sol)
   lava: {
-    tempo: 0.13,
-    bass: [98, 98, 117, 98, 87, 87, 104, 117],
-    mel: [392, 0, 466, 392, 523, 0, 466, 392, 349, 0, 392, 466, 587, 523, 466, 0],
+    tempo: 0.4,
+    gain: 0.2,
+    bass: [110, 0, 0, 0, 87, 0, 0, 0, 131, 0, 0, 0, 98, 0, 0, 0], // un bajo por compás (cada 8 pasos)
+    bassType: 'sine',
+    bassVol: 0.42,
+    bassLen: 7,
+    bassAttack: 0.25,
+    mel: [659, 0, 784, 0, 659, 0, 587, 0, 523, 0, 587, 0, 659, 0, 0, 0, 784, 0, 659, 0, 523, 0, 659, 0, 587, 0, 659, 0, 587, 0, 0, 0],
+    melType: 'triangle',
+    melVol: 0.16,
+    melLen: 3,
+    melAttack: 0.03,
+    pad: [[220, 262, 330], [175, 220, 262], [262, 330, 392], [196, 247, 294]], // un acorde por compás
+    padVol: 0.07,
+  },
+  // mar: flotante y soñadora, re (re – do – sol – re)
+  sea: {
+    tempo: 0.44,
+    gain: 0.22,
+    bass: [73, 0, 0, 0, 65, 0, 0, 0, 98, 0, 0, 0, 73, 0, 0, 0], // un bajo por compás (cada 8 pasos)
+    bassType: 'sine',
+    bassVol: 0.42,
+    bassLen: 7,
+    bassAttack: 0.25,
+    mel: [880, 0, 740, 0, 587, 0, 740, 0, 784, 0, 659, 0, 523, 0, 0, 0, 784, 0, 988, 0, 784, 0, 587, 0, 740, 0, 587, 0, 0, 0, 0, 0],
+    melType: 'sine',
+    melVol: 0.2,
+    melLen: 3,
+    melAttack: 0.03,
+    pad: [[147, 185, 220], [262, 330, 392], [196, 247, 294], [147, 185, 220]], // un acorde por compás
+    padVol: 0.07,
+  },
+  // menú: relajante, notas suaves tipo campanita sobre acordes largos
+  menu: {
+    // relajante: lento, notas suaves tipo campanita/kalimba sobre acordes largos (pentatónica de do mayor)
+    tempo: 0.42,
+    gain: 0.26,
+    bass: [131, 0, 0, 0, 110, 0, 0, 0, 87, 0, 0, 0, 98, 0, 0, 0], // un bajo por compás (pasos pares), 0 = silencio
+    bassType: 'sine',
+    bassVol: 0.42,
+    bassLen: 7,
+    bassAttack: 0.25,
+    mel: [659, 0, 784, 0, 880, 0, 784, 0, 659, 0, 587, 0, 523, 0, 0, 0, 587, 0, 659, 0, 784, 0, 659, 0, 587, 0, 523, 0, 0, 0, 0, 0],
+    melType: 'sine',
+    melVol: 0.2,
+    melLen: 3,
+    melAttack: 0.03,
+    pad: [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]], // un acorde cada 8 pasos
+    padVol: 0.07,
   },
 };
 
@@ -88,14 +143,17 @@ export function createAudio(track = 'city') {
     return true;
   }
 
-  function tone({ type = 'square', from, to = from, dur = 0.15, vol = 0.3, delay = 0, dest }) {
+  function tone({ type = 'square', from, to = from, dur = 0.15, vol = 0.3, delay = 0, dest, attack = 0 }) {
     const t0 = ctx.currentTime + delay;
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.type = type;
     o.frequency.setValueAtTime(from, t0);
     o.frequency.exponentialRampToValueAtTime(Math.max(to, 1), t0 + dur);
-    g.gain.setValueAtTime(vol, t0);
+    if (attack > 0) {
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + attack); // entrada suave (sin "click")
+    } else g.gain.setValueAtTime(vol, t0);
     g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
     o.connect(g).connect(dest || master);
     o.start(t0);
@@ -141,15 +199,21 @@ export function createAudio(track = 'city') {
   }
 
   // música: bajo + melodía corta en loop, agendada con adelanto
-  const { bass: BASS, mel: MEL, tempo: TEMPO } = TRACKS[track] || TRACKS.city;
+  const TR = TRACKS[track] || TRACKS.city;
+  const { bass: BASS, mel: MEL, tempo: TEMPO } = TR;
   function scheduleMusic() {
     while (nextNote < ctx.currentTime + 0.5) {
       const d = Math.max(0, nextNote - ctx.currentTime);
       if (step % 2 === 0) {
-        tone({ type: 'triangle', from: BASS[(step / 2) % BASS.length], dur: TEMPO * 1.8, vol: 0.5, delay: d, dest: musicGain });
+        const b = BASS[(step / 2) % BASS.length];
+        if (b) tone({ type: TR.bassType || 'triangle', from: b, dur: TEMPO * (TR.bassLen || 1.8), vol: TR.bassVol ?? 0.5, delay: d, dest: musicGain, attack: TR.bassAttack || 0 });
       }
       const m = MEL[step % MEL.length];
-      if (m) tone({ type: 'square', from: m, dur: TEMPO * 0.8, vol: 0.18, delay: d, dest: musicGain });
+      if (m) tone({ type: TR.melType || 'square', from: m, dur: TEMPO * (TR.melLen || 0.8), vol: TR.melVol ?? 0.18, delay: d, dest: musicGain, attack: TR.melAttack || 0 });
+      if (TR.pad && step % 8 === 0) {
+        const chord = TR.pad[(step / 8) % TR.pad.length];
+        for (const f of chord) tone({ type: 'sine', from: f, dur: TEMPO * 8.5, vol: TR.padVol ?? 0.07, delay: d, dest: musicGain, attack: 1.2 });
+      }
       step++;
       nextNote += TEMPO;
     }
