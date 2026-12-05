@@ -11,7 +11,12 @@
     "test:store": "node scripts/store-check.mjs",
     "test:runner": "node scripts/runner-check.mjs",
     "test:lava": "node scripts/lava-check.mjs",
-    "test:swim": "node scripts/swim-check.mjs"
+    "test:swim": "node scripts/swim-check.mjs",
+    "test:puzzle": "node scripts/puzzle-check.mjs",
+    "test:maze": "node scripts/maze-check.mjs",
+    "test:parkour": "node scripts/parkour-check.mjs",
+    "test:hide": "node scripts/hide-check.mjs",
+    "test:house": "node scripts/house-check.mjs"
   },
   "dependencies": {
     "three": "^0.187.0",

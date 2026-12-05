@@ -10,6 +10,11 @@ yarn test:store                 # prueba monedas y compras sin navegador
 yarn test:runner                # bot que prueba la lógica de Cuerda floja
 yarn test:lava                  # bot que prueba Lava ascendente (alcanzabilidad y dificultad)
 yarn test:swim                  # bot que prueba Mar de tiburones (siempre hay camino, dificultad creciente)
+yarn test:puzzle                # prueba la lógica del rompecabezas (piezas, tablero, dibujos que no se repiten)
+yarn test:house                 # prueba la lógica de la casa (colisiones, escondites alcanzables, mordidas)
+yarn test:parkour               # prueba la lógica del parkour (patrones, huecos, choques y un bot que lo juega)
+yarn test:hide                  # prueba la generación del jardín (siempre distinto, gatos alcanzables y separados)
+yarn test:maze                  # prueba la lógica del laberinto de gatos (mapa, gatos que no se atascan, hueso grande, vidas)
 ```
 
 ## Juego 1 — Salchicha en la ciudad
@@ -51,6 +56,51 @@ quietas y explotan), **anclas** (caen desde arriba) y **peces espada** (rápidos
 
 - `swim.js` — lógica pura: carriles, olas de tiburones (la ola siguiente siempre se puede alcanzar desde la anterior), dificultad por distancia.
 - `sharks.js` — modelo del tiburón (con mandíbula); `hazards.js` — modelos de medusa, mina, ancla y pez espada; `world.js` — mar, rayos de luz, burbujas, algas, arena y las franjas de carril; `game.js` — bucle y HUD.
+
+## Juego 9 — Parkour (sección "Juegos sin fin")
+Doggy corre sin parar por azoteas de 3 carriles, visto desde atrás. ← → cambian de carril, ↑ / ESPACIO saltan (vallas, cajones y huecos en el piso),
+↓ lo agacha bajo las barras altas (o lo hace caer rápido en el aire); hay paredes y autos que vienen de frente para esquivar. En el celular se
+controla deslizando el dedo. Cada hueso es una moneda; los metros son el puntaje y el récord se guarda. Un **gato policía** te persigue desde atrás: si tropezás con una valla, un cajón o una barra se acerca (la barra "Gato policía" avisa) y, si te alcanza, perdés; si corrés limpio un rato, te vas alejando. Las paredes, los autos y los huecos son fatales. Al perder empezás de nuevo.
+La velocidad y los patrones difíciles (combos, slalom, huecos largos) aparecen con la distancia.
+
+- `parkour.js` — lógica pura: patrones, huecos del piso, choques, autos que arrancan al acercarte, huesos.
+- `game.js` — escena (azoteas, edificios, obstáculos procedurales), cámara, HUD y controles.
+
+## Juego 5 — Rompecabezas (sección "Juegos con fin")
+Vista desde arriba: un cuarto con el piso cuadriculado (líneas claras), una alfombra con las 12 piezas mezcladas y un tablero con una casilla
+por pieza (con el dibujo en tenue de guía). Doggy se mueve con flechas o WASD y agarra o suelta con ESPACIO (en el celular, cruceta + botón).
+Una pieza solo queda en su casilla correcta; en otra vuelve volando a la alfombra. Cada partida usa un dibujo distinto (8 escenas dibujadas con canvas,
+nunca el mismo dos veces seguidas). Al completarlo hay festejo y, tras unos segundos, el telón lleva automáticamente de vuelta al menú. Guarda el mejor tiempo.
+
+- `puzzle.js` — lógica pura: piezas con lengüetas que encajan, mezcla sobre la alfombra, colocar/rechazar, elegir un dibujo nuevo.
+- `pictures.js` — los dibujos; `pieces.js` — geometría de las piezas (forma de rompecabezas, el dibujo mapeado); `world.js` — el cuarto; `game.js` — bucle, doggy, HUD y final.
+
+## Juego 6 — Laberinto de gatos (sección "Juegos con fin")
+Como el Pac-Man: doggy come huesitos por un laberinto visto desde arriba (con un poco de inclinación) y cuatro gatos lo persiguen, cada uno con su
+estilo (uno lo sigue, otro apunta adelante, otro lo cerca, otro se asusta si está cerca). Los huesos grandes asustan a los gatos 7 s (se ponen azules y
+parpadean al final): ahí doggy se los come (200, 400, 800, 1600) y vuelven como ojitos a la casa. El túnel de los costados une los dos lados.
+Tiene 3 vidas. Se gana comiendo todos los huesitos y se pierde sin vidas; en los dos casos el telón lleva solo de vuelta al menú. Guarda el mejor puntaje.
+Cada gato comido suma 1 moneda y limpiar el laberinto 10.
+
+- `maze.js` — lógica pura: mapa, movimiento por casillas con giros anticipados, gatos que buscan por el camino más corto (modos dispersar/perseguir/asustado/comido), vidas.
+- `game.js` — mundo 3D (paredes, huesitos, hueso grande), doggy y gatos (los modelos del juego 2), HUD, controles de teclado, cruceta y deslizar el dedo, final.
+
+## Juego 7 — Almohadones (sección "Juegos con fin")
+Doggy está en una casa de 4 ambientes (living, cocina, dormitorio, escritorio) vista desde arriba con la cámara siguiéndolo. Hay 5 almohadones
+escondidos (en un sillón, bajo la mesa, sobre la cama, en un rincón...), en lugares que cambian en cada partida. Con ESPACIO muerde: a la tercera
+mordida el almohadón se rompe y suelta el relleno. Un destello y un marcador frío/tibio/caliente ayudan a encontrarlos. Al romper el quinto hay festejo y el
+telón vuelve al menú (suma 10 monedas y guarda el mejor tiempo).
+
+- `house.js` — lógica pura: paredes, muebles, colisiones, escondites, mordidas, frío/caliente.
+- `game.js` — la casa 3D (pisos, muebles procedurales, almohadones con telas distintas), relleno que cae, cámara, HUD y final.
+
+## Juego 8 — Escondidas (sección "Juegos con fin")
+Un jardín de noche. Doggy cuenta hasta 10 (con los ojos cerrados) mientras 5 gatos se esconden; después los busca con visión corta:
+todo está negro salvo un círculo alrededor de doggy. Acercándose a un gato lo encuentra (se enciende una lucecita para no perderlo). El lugar (jardín, granja o pueblo) y el mapa se generan
+distinto en cada partida (setos, árboles, cajas, carpas, fuente...). Al encontrar al quinto hay festejo y el telón vuelve al menú (10 monedas, mejor tiempo).
+
+- `hide.js` — lógica pura: generación del jardín con semilla (obstáculos separados, todo conectado), escondites alcanzables, colisiones, encontrar gatos.
+- `game.js` — escena 3D casi sin luz (una luz que sigue a doggy), obstáculos procedurales, cuenta regresiva, HUD y final.
 
 ## Compartido (`src/shared/`)
 `store.js` (monedas y disfraces), `costumes.js` (catálogo), `audio.js` (efectos y música sintetizados con

@@ -75,6 +75,96 @@ const TRACKS = {
     padVol: 0.06,
     perc: 0.05, // golpecito suave de ritmo
   },
+  // rompecabezas: amable y concentrada, fa mayor (fa – re menor – si bemol – do)
+  puzzle: {
+    tempo: 0.34,
+    gain: 0.22,
+    bass: [87, 0, 87, 0, 73, 0, 73, 0, 58, 0, 87, 0, 65, 0, 98, 0], // fundamental y quinta en cada compás
+    bassType: 'sine',
+    bassVol: 0.45,
+    bassLen: 3.5,
+    bassAttack: 0.02,
+    mel: [698, 880, 1047, 880, 698, 880, 784, 0, 587, 698, 880, 698, 587, 698, 659, 0, 698, 932, 1047, 932, 698, 784, 698, 0, 784, 1047, 1047, 784, 659, 784, 880, 0],
+    melType: 'sine',
+    melVol: 0.2,
+    melLen: 2,
+    melAttack: 0.01,
+    pad: [[175, 220, 262], [147, 175, 220], [117, 147, 175], [131, 165, 196]], // un acorde por compás
+    padVol: 0.06,
+    perc: 0.04,
+  },
+  // laberinto: juguetón y con ritmo, re menor (re menor – si bemol – do – la)
+  maze: {
+    tempo: 0.2,
+    gain: 0.2,
+    bass: [73, 0, 73, 0, 58, 0, 58, 0, 65, 0, 65, 0, 55, 0, 82, 0], // fundamental en cada compás
+    bassType: 'triangle',
+    bassVol: 0.4,
+    bassLen: 1.6,
+    bassAttack: 0.01,
+    mel: [587, 0, 698, 880, 698, 0, 587, 0, 466, 0, 587, 698, 587, 0, 466, 0, 523, 0, 659, 784, 659, 0, 523, 0, 440, 523, 659, 523, 440, 0, 659, 0],
+    melType: 'square',
+    melVol: 0.09,
+    melLen: 1.1,
+    melAttack: 0.005,
+    pad: [[147, 175, 220], [117, 147, 175], [131, 165, 196], [110, 138, 165]],
+    padVol: 0.045,
+    perc: 0.05,
+  },
+  // casa: curioso y suave, sol mayor (sol – mi menor – do – re) con un toque de pizzicato
+  house: {
+    tempo: 0.26,
+    gain: 0.21,
+    bass: [98, 0, 98, 0, 82, 0, 82, 0, 131, 0, 131, 0, 73, 0, 110, 0],
+    bassType: 'sine',
+    bassVol: 0.45,
+    bassLen: 2.4,
+    bassAttack: 0.01,
+    mel: [784, 0, 988, 784, 0, 659, 0, 0, 659, 0, 784, 659, 0, 494, 0, 0, 523, 0, 659, 784, 0, 659, 0, 0, 587, 740, 587, 494, 0, 587, 0, 0],
+    melType: 'triangle',
+    melVol: 0.2,
+    melLen: 1.2,
+    melAttack: 0.005,
+    pad: [[196, 247, 294], [165, 196, 247], [131, 165, 196], [147, 185, 220]],
+    padVol: 0.05,
+    perc: 0.04,
+  },
+  // escondidas: sigiloso y de noche, la menor con pizzicato suave
+  hide: {
+    tempo: 0.3,
+    gain: 0.2,
+    bass: [110, 0, 0, 110, 0, 0, 131, 0, 0, 131, 0, 0, 98, 0, 0, 98, 0, 0, 82, 0, 0, 82, 0, 0],
+    bassType: 'sine',
+    bassVol: 0.5,
+    bassLen: 2.2,
+    bassAttack: 0.01,
+    mel: [0, 0, 440, 0, 0, 0, 523, 0, 0, 0, 440, 0, 0, 0, 392, 0, 0, 0, 330, 0, 0, 0, 392, 0, 0, 0, 440, 0, 0, 0, 0, 0],
+    melType: 'triangle',
+    melVol: 0.17,
+    melLen: 0.9,
+    melAttack: 0.005,
+    pad: [[220, 262, 330], [196, 247, 294], [165, 196, 247], [175, 220, 262]],
+    padVol: 0.04,
+    perc: 0.03,
+  },
+  // parkour: rápido y enérgico, la menor con bajo marcado (la – fa – sol – mi)
+  parkour: {
+    tempo: 0.16,
+    gain: 0.22,
+    bass: [110, 110, 0, 110, 110, 0, 110, 0, 87, 87, 0, 87, 87, 0, 87, 0, 98, 98, 0, 98, 98, 0, 98, 0, 82, 82, 0, 82, 82, 0, 123, 0],
+    bassType: 'sawtooth',
+    bassVol: 0.22,
+    bassLen: 1.1,
+    bassAttack: 0.005,
+    mel: [880, 0, 784, 0, 659, 0, 784, 880, 0, 698, 0, 880, 0, 1047, 880, 0, 784, 0, 988, 0, 784, 0, 587, 784, 0, 659, 0, 740, 0, 988, 0, 0],
+    melType: 'square',
+    melVol: 0.1,
+    melLen: 0.8,
+    melAttack: 0.004,
+    pad: [[220, 262, 330], [175, 220, 262], [196, 247, 294], [165, 208, 247]],
+    padVol: 0.04,
+    perc: 0.08,
+  },
   // menú: amable y con un poco de ritmo (do – la menor – fa – sol)
   menu: {
     tempo: 0.32,
@@ -95,7 +185,7 @@ const TRACKS = {
   },
 };
 
-// track: 'city' | 'rope' | 'lava' | 'menu' | 'sea'
+// track: 'city' | 'rope' | 'lava' | 'menu' | 'sea' | 'puzzle' | 'maze' | 'house' | 'hide' | 'parkour'
 export function createAudio(track = 'city') {
   let ctx = null;
   let master = null;
@@ -224,6 +314,7 @@ export function createAudio(track = 'city') {
     }
   }
 
+  let chompFlip = false;
   const sfx = {
     swim: () => {
       noise({ dur: 0.18, vol: 0.22, freq: 1100 });
@@ -236,6 +327,19 @@ export function createAudio(track = 'city') {
     boom: () => {
       noise({ dur: 0.55, vol: 0.9, freq: 450 });
       tone({ type: 'sawtooth', from: 140, to: 35, dur: 0.5, vol: 0.5 });
+    },
+    pick: () => tone({ type: 'sine', from: 520, to: 880, dur: 0.12, vol: 0.28 }),
+    drop: () => {
+      noise({ dur: 0.07, vol: 0.35, freq: 700 });
+      tone({ type: 'sine', from: 260, to: 150, dur: 0.1, vol: 0.3 });
+    },
+    snap: () => {
+      tone({ type: 'triangle', from: 880, dur: 0.1, vol: 0.32 });
+      tone({ type: 'triangle', from: 1319, dur: 0.22, vol: 0.28, delay: 0.07 });
+    },
+    nope: () => {
+      tone({ type: 'sawtooth', from: 220, to: 110, dur: 0.25, vol: 0.22 });
+      tone({ type: 'square', from: 160, to: 90, dur: 0.22, vol: 0.12, delay: 0.04 });
     },
     click: () => {
       tone({ type: 'square', from: 660, to: 880, dur: 0.07, vol: 0.18 });
@@ -274,6 +378,27 @@ export function createAudio(track = 'city') {
     // el gato gordo se acerca mucho: aviso
     gatito: () => {
       if (!sample('cat', { vol: 1 })) sfx.meow();
+    },
+    // laberinto: comer un huesito (dos notas que se alternan), hueso grande, comerse un gato
+    chomp: () => {
+      chompFlip = !chompFlip;
+      tone({ type: 'square', from: chompFlip ? 330 : 440, to: chompFlip ? 440 : 330, dur: 0.07, vol: 0.14 });
+    },
+    power: () => [330, 440, 554, 740].forEach((f, i) => tone({ type: 'square', from: f, to: f * 1.2, dur: 0.1, vol: 0.18, delay: i * 0.07 })),
+    eatcat: () => [392, 523, 659, 784, 1047].forEach((f, i) => tone({ type: 'square', from: f, dur: 0.08, vol: 0.2, delay: i * 0.05 })),
+    caught: () => {
+      [660, 600, 540, 480, 420, 360, 300, 240].forEach((f, i) => tone({ type: 'triangle', from: f, to: f * 0.8, dur: 0.14, vol: 0.32, delay: i * 0.11 }));
+      if (!sample('bark')) bark(0.9, 1);
+    },
+    // casa: tirón de tela al morder, y el almohadón que se rompe
+    tug: () => {
+      noise({ dur: 0.12, vol: 0.35, freq: 2200 });
+      tone({ type: 'sawtooth', from: 180, to: 120, dur: 0.1, vol: 0.18 });
+    },
+    rip: () => {
+      noise({ dur: 0.5, vol: 0.6, freq: 1800 });
+      noise({ dur: 0.3, vol: 0.4, freq: 5000, delay: 0.05 });
+      [392, 523, 659, 784].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.12, vol: 0.2, delay: 0.1 + i * 0.07 }));
     },
     record: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ type: 'square', from: f, dur: 0.18, vol: 0.2, delay: 0.9 + i * 0.1 })),
     gameover: () => [392, 330, 262, 196].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.3, vol: 0.4, delay: i * 0.25 })),

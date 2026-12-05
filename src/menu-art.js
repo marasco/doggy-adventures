@@ -39,6 +39,15 @@ const windows = (x, y, cols, rows, lit = '#ffd27a') =>
 
 const SCENES = {
   // perro parado sobre un techo
+  parkour: `
+    <defs><linearGradient id="pkg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fb2ea"/><stop offset="1" stop-color="#f6d6b0"/></linearGradient></defs>
+    <rect width="260" height="130" fill="url(#pkg)"/>
+    <rect x="0" y="52" width="46" height="78" fill="#a7b4c4"/><rect x="214" y="40" width="46" height="90" fill="#d6a58a"/><rect x="190" y="70" width="30" height="60" fill="#9fb59b"/>
+    <path d="M96 130L108 58H152L164 130Z" fill="#7d8590"/><path d="M124 130L129 58M146 130L142 58" stroke="#f2efe6" stroke-width="2.5" stroke-dasharray="8 7"/>
+    <rect x="100" y="86" width="26" height="9" rx="2" fill="#e04a3a"/><rect x="104" y="90" width="18" height="3" fill="#f2efe6"/>
+    <rect x="136" y="104" width="42" height="26" rx="3" fill="#2a6f9a"/>
+    <g transform="translate(120 112)"><ellipse rx="8" ry="15" fill="#9a4f22"/><circle cy="-15" r="6" fill="#9a4f22"/><ellipse cx="-5" cy="-14" rx="2.4" ry="5" fill="#5c2c12"/><ellipse cx="5" cy="-14" rx="2.4" ry="5" fill="#5c2c12"/><rect x="-8" y="-9" width="16" height="3" fill="#ff0068"/></g>
+    <g fill="#fff4dc" stroke="#d9c9a6"><rect x="118" y="66" width="12" height="4" rx="2"/></g>`,
   'dachshund-jump': `
     <defs>${dogDefs('d1')}<linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f9cea"/><stop offset="1" stop-color="#d6efff"/></linearGradient>
       <linearGradient id="bl1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e4d4bd"/><stop offset=".7" stop-color="#d2bda1"/><stop offset="1" stop-color="#b6a186"/></linearGradient>
@@ -78,6 +87,60 @@ const SCENES = {
       <path d="M30 4 L40 -12 L50 5Z" fill="#56768e"/><path d="M0 14 L-14 2 L-12 26Z" fill="#56768e"/>
       <circle cx="62" cy="11" r="2.2" fill="#111"/><path d="M60 21 l2 5 l3 -5 l3 5 l3 -5" stroke="#fff" stroke-width="1.6" fill="none"/>
     </g>`,
+  // vista desde arriba: piso cuadriculado, alfombra con piezas, tablero y doggy
+  puzzle: `
+    <defs>
+      <pattern id="pzgrid" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#34465f"/><path d="M0 0H26M0 0V26" stroke="#cfdcf2" stroke-opacity=".8" stroke-width="1.6" fill="none"/></pattern>
+      <linearGradient id="pzpic" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b2a7a"/><stop offset="1" stop-color="#e0658f"/></linearGradient>
+    </defs>
+    <rect width="260" height="130" fill="url(#pzgrid)"/>
+    <rect x="8" y="12" width="104" height="106" rx="10" fill="#b8483f"/><rect x="13" y="17" width="94" height="96" rx="7" fill="none" stroke="#f2d7a0" stroke-width="2"/>
+    <rect x="148" y="30" width="96" height="70" rx="3" fill="#8a5a2e"/><rect x="153" y="35" width="86" height="60" fill="#efe6d6"/>
+    <path d="M153 35h43v30h-43z" fill="url(#pzpic)"/><circle cx="170" cy="46" r="6" fill="#fff5cf"/>
+    <path d="M196 65h43v30h-43z" fill="url(#pzpic)" opacity=".9"/><path d="M200 95v-14h5v14M210 95v-22h6v22M222 95v-16h5v16" stroke="#ffd27a" stroke-width="3" fill="none"/>
+    <g fill="#c9b7e8" stroke="#2a1850" stroke-width="1.4">
+      <path d="M22 28h24v6a4 4 0 1 1 0 8v10H22V42a4 4 0 1 0 0-8z" fill="#6a3d9a"/>
+      <path d="M60 24h24v10a4 4 0 1 1 0 8v10H60z" fill="#e0658f"/>
+      <path d="M28 66h22v8a4 4 0 1 1 0 8v10H28z" fill="#3d6fb5"/>
+      <path d="M70 62h24v9a4 4 0 1 0 0 8v9H70z" fill="#f2a65a"/>
+      <path d="M40 94h22v7a4 4 0 1 1 0 8v5H40z" fill="#4fae7a"/>
+    </g>
+    <g transform="translate(116 66) rotate(-18)"><ellipse cx="0" cy="0" rx="22" ry="6.5" fill="#9a4f22"/><circle cx="23" cy="-1" r="6.4" fill="#9a4f22"/><rect x="27" y="-3" width="9" height="5" rx="2.5" fill="#9a4f22"/><ellipse cx="22" cy="5" rx="3" ry="6" fill="#5c2c12"/><ellipse cx="19" cy="-6" rx="3" ry="5" fill="#5c2c12"/><path d="M-22 0q-8 -3 -10 5" stroke="#9a4f22" stroke-width="3" stroke-linecap="round" fill="none"/><rect x="11" y="-6.5" width="3" height="13" fill="#ff0068"/></g>`,
+  // laberinto de gatos: pasillos azules, huesitos, doggy y gatos asustados
+  'maze-chase': `
+    <rect width="260" height="130" fill="#0a0d1f"/>
+    <g fill="none" stroke="#3a56e8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="8" y="8" width="244" height="114" rx="14"/>
+      <path d="M40 34h46M120 22v34M156 34h60M40 64h30v30M104 64h52M190 64v30h-26M104 98h26M60 98h18M210 98h20"/>
+      <rect x="106" y="40" width="48" height="20" rx="4" stroke="#ff7ad9" stroke-width="3"/>
+    </g>
+    <g fill="#fff1c2"><circle cx="30" cy="22" r="3"/><circle cx="50" cy="22" r="3"/><circle cx="70" cy="22" r="3"/><circle cx="96" cy="22" r="3"/><circle cx="22" cy="50" r="3"/><circle cx="22" cy="76" r="3"/><circle cx="22" cy="104" r="3"/><circle cx="96" cy="50" r="3"/><circle cx="96" cy="78" r="3"/><circle cx="170" cy="78" r="3"/><circle cx="196" cy="48" r="3"/><circle cx="232" cy="48" r="3"/><circle cx="232" cy="78" r="3"/><circle cx="196" cy="108" r="3"/><circle cx="170" cy="108" r="3"/><circle cx="144" cy="108" r="3"/></g>
+    <g transform="translate(236 22) rotate(90)"><rect x="-6" y="-2.5" width="12" height="5" rx="2.5" fill="#fff4d6"/><circle cx="-6" cy="-3" r="3.5" fill="#fff4d6"/><circle cx="-6" cy="3" r="3.5" fill="#fff4d6"/><circle cx="6" cy="-3" r="3.5" fill="#fff4d6"/><circle cx="6" cy="3" r="3.5" fill="#fff4d6"/></g>
+    <g transform="translate(58 78)"><ellipse rx="14" ry="5.5" fill="#9a4f22"/><circle cx="15" cy="-1" r="5.4" fill="#9a4f22"/><rect x="18" y="-3" width="8" height="4.4" rx="2.2" fill="#9a4f22"/><ellipse cx="14" cy="4.5" rx="2.6" ry="5" fill="#5c2c12"/><path d="M-14 0q-7 -2 -9 4" stroke="#9a4f22" stroke-width="2.6" stroke-linecap="round" fill="none"/><rect x="7" y="-5.5" width="2.6" height="11" fill="#ff0068"/></g>
+    <g transform="translate(150 78)"><path d="M-11 6v-8a11 11 0 0 1 22 0v8l-4 -3 -3 3 -4 -3 -4 3 -3 -3z" fill="#3b6bff"/><path d="M-9 -10l-2 -8 7 4zM9 -10l2 -8 -7 4z" fill="#3b6bff"/><circle cx="-4" cy="-3" r="2.4" fill="#fff"/><circle cx="4" cy="-3" r="2.4" fill="#fff"/><path d="M-6 3l2 -2 2 2 2 -2 2 2 2 -2 2 2" stroke="#fff" stroke-width="1.4" fill="none"/></g>
+    <g transform="translate(205 22)"><path d="M-11 6v-8a11 11 0 0 1 22 0v8l-4 -3 -3 3 -4 -3 -4 3 -3 -3z" fill="#ff8a3d"/><path d="M-9 -10l-2 -8 7 4zM9 -10l2 -8 -7 4z" fill="#ff8a3d"/><circle cx="-4" cy="-3" r="2.6" fill="#fff"/><circle cx="4" cy="-3" r="2.6" fill="#fff"/><circle cx="-3" cy="-3" r="1.2" fill="#111"/><circle cx="5" cy="-3" r="1.2" fill="#111"/></g>`,
+  // casa vista desde arriba: cuatro ambientes, muebles y un almohadón con relleno volando
+  'hide-seek': `
+    <rect width="260" height="130" fill="#05060d"/>
+    <circle cx="130" cy="68" r="62" fill="#3f8f45" opacity=".9"/><circle cx="130" cy="68" r="62" fill="url(#hsg)"/>
+    <defs><radialGradient id="hsg"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#05060d" stop-opacity="1"/></radialGradient></defs>
+    <rect x="86" y="40" width="46" height="12" rx="6" fill="#2f7d3a"/><circle cx="170" cy="48" r="13" fill="#2a6f4a"/><rect x="152" y="86" width="30" height="14" rx="4" fill="#b98550"/>
+    <g transform="translate(130 70) rotate(-8)"><ellipse rx="16" ry="6" fill="#9a4f22"/><circle cx="17" cy="-1" r="6" fill="#9a4f22"/><rect x="20" y="-3" width="9" height="5" rx="2.5" fill="#9a4f22"/><ellipse cx="16" cy="5" rx="3" ry="5.5" fill="#5c2c12"/><path d="M-16 0q-8 -2 -10 4" stroke="#9a4f22" stroke-width="3" stroke-linecap="round" fill="none"/></g>
+    <g fill="#ffd23f"><ellipse cx="108" cy="62" rx="3" ry="3.6"/><ellipse cx="116" cy="62" rx="3" ry="3.6"/><ellipse cx="108" cy="62" rx="1" ry="3.2" fill="#111"/><ellipse cx="116" cy="62" rx="1" ry="3.2" fill="#111"/></g>
+    <text x="14" y="26" font-family="system-ui,sans-serif" font-weight="800" font-size="20" fill="#ffd23f">1 2 3…</text>`,
+  'house-hunt': `
+    <rect width="260" height="130" fill="#2a2440"/>
+    <rect x="8" y="8" width="122" height="57" fill="#b07a4a"/><rect x="130" y="8" width="122" height="57" fill="#7ea7b8"/>
+    <rect x="8" y="65" width="122" height="57" fill="#9a7fb5"/><rect x="130" y="65" width="122" height="57" fill="#d2b07c"/>
+    <path d="M130 8v22M130 48v34M130 100v22M8 65h50M76 65h54M130 65h50M200 65h52" stroke="#f2e9d8" stroke-width="5"/>
+    <rect x="8" y="8" width="244" height="114" fill="none" stroke="#f2e9d8" stroke-width="6"/>
+    <rect x="22" y="14" width="56" height="16" rx="5" fill="#6d7fb3"/><rect x="40" y="38" width="30" height="14" rx="3" fill="#8a5a33"/>
+    <rect x="160" y="30" width="46" height="24" rx="4" fill="#b98550"/><rect x="146" y="12" width="90" height="9" fill="#d9d4c7"/>
+    <rect x="20" y="78" width="50" height="38" rx="5" fill="#c9856b"/><rect x="24" y="82" width="42" height="12" rx="4" fill="#fff"/>
+    <rect x="176" y="106" width="50" height="10" fill="#9b7048"/><rect x="226" y="74" width="18" height="18" rx="4" fill="#b25a4a"/>
+    <g transform="translate(98 90) rotate(-14)"><rect x="-17" y="-12" width="34" height="24" rx="9" fill="#d94f6b"/><path d="M-9 -12v24M0 -12v24M9 -12v24" stroke="#ffd6df" stroke-width="3"/></g>
+    <g fill="#fff"><ellipse cx="78" cy="76" rx="4" ry="2" transform="rotate(30 78 76)"/><ellipse cx="116" cy="70" rx="4" ry="2"/><ellipse cx="124" cy="100" rx="4" ry="2" transform="rotate(-40 124 100)"/><ellipse cx="86" cy="108" rx="4" ry="2" transform="rotate(60 86 108)"/><ellipse cx="108" cy="110" rx="3.5" ry="1.8"/></g>
+    <g transform="translate(160 88) rotate(160)"><ellipse rx="14" ry="5.5" fill="#9a4f22"/><circle cx="15" cy="-1" r="5.4" fill="#9a4f22"/><rect x="18" y="-3" width="8" height="4.4" rx="2.2" fill="#9a4f22"/><ellipse cx="14" cy="4.5" rx="2.6" ry="5" fill="#5c2c12"/><path d="M-14 0q-7 -2 -9 4" stroke="#9a4f22" stroke-width="2.6" stroke-linecap="round" fill="none"/><rect x="7" y="-5.5" width="2.6" height="11" fill="#ff0068"/></g>`,
   // perro hundiéndose en la lava
   'lava-rush': `
     <defs>

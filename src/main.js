@@ -1,5 +1,5 @@
 import './style.css';
-import { games } from './games/index.js';
+import { games, sections } from './games/index.js';
 import { showShop } from './shop.js';
 import { store } from './shared/store.js';
 import { createAudio } from './shared/audio.js';
@@ -33,6 +33,7 @@ function transition(swap) {
 // no dejan sonar nada antes. Al entrar a un juego se libera, y el juego pone la suya.
 let menuAudio = null;
 let menuMuted = false;
+let menuSection = sections[0].id; // sección elegida en el menú (se recuerda al volver de un juego)
 function ensureMenuAudio() {
   if (!menuAudio) {
     menuAudio = createAudio('menu');
@@ -56,14 +57,13 @@ function showMenu() {
       <button class="menu-mute" data-mute title="Sonido" aria-label="Sonido">${menuMuted ? '🔇' : '🔊'}</button>
       <h1>Doggy Adventures</h1>
       <p class="dim">Elegí un juego</p>
-      
-      <div class="cards">
-        ${games
-          .map(
-            (g) => `<button class="card" data-id="${g.id}">${cardArt(g.id)}<div class="card-body"><strong>${g.title}</strong><span>${g.blurb}</span></div></button>`,
-          )
+      <nav class="tabs" role="tablist" aria-label="Secciones">
+        ${sections
+          .map((sec) => `<button class="tab" role="tab" data-section="${sec.id}" aria-selected="${sec.id === menuSection}">${sec.label}</button>`)
           .join('')}
-      </div>
+      </nav>
+      <div class="cards" data-cards role="tabpanel"></div>
+      <div class="menu-foot">
       <div class="coins" aria-label="Monedas"><span class="coin"></span><strong>${store.coins()}</strong><small>monedas</small></div>
       <button class="shop-btn" data-shop aria-label="Tienda">
         <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
@@ -77,20 +77,44 @@ function showMenu() {
         </svg>
         <span>Tienda</span>
       </button>
+      </div>
     </main>`;
   app.querySelector('[data-shop]').addEventListener('click', () => {
     ensureMenuAudio();
     clickSfx();
     transition(() => showShop(app, { onBack: () => transition(showMenu) }));
   });
-  app.querySelectorAll('.card').forEach((c) => {
-    c.addEventListener('mouseenter', () => menuAudio?.play('hover'));
-    c.addEventListener('click', () => {
+  // tarjetas de la sección elegida (se vuelven a dibujar al cambiar de pestaña, sin tocar el resto del menú)
+  const cardsEl = app.querySelector('[data-cards]');
+  function renderCards() {
+    const list = games.filter((g) => g.section === menuSection);
+    cardsEl.innerHTML = list.length
+      ? list
+          .map(
+            (g) => `<button class="card" data-id="${g.id}">${cardArt(g.id)}<div class="card-body"><strong>${g.title}</strong><span>${g.blurb}</span></div></button>`,
+          )
+          .join('')
+      : '<p class="empty">Todavía no hay juegos en esta sección. ¡Pronto vas a ver novedades!</p>';
+    cardsEl.querySelectorAll('.card').forEach((c) => {
+      c.addEventListener('mouseenter', () => menuAudio?.play('hover'));
+      c.addEventListener('click', () => {
+        ensureMenuAudio();
+        clickSfx();
+        transition(() => launch(c.dataset.id));
+      });
+    });
+  }
+  renderCards();
+  app.querySelectorAll('.tab').forEach((t) =>
+    t.addEventListener('click', () => {
+      if (t.dataset.section === menuSection) return;
+      menuSection = t.dataset.section;
       ensureMenuAudio();
       clickSfx();
-      transition(() => launch(c.dataset.id));
-    });
-  });
+      app.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.section === menuSection)));
+      renderCards();
+    }),
+  );
   app.querySelector('[data-mute]').addEventListener('click', (e) => {
     ensureMenuAudio();
     menuMuted = menuAudio.toggleMute();
@@ -98,21 +122,10 @@ function showMenu() {
   });
   // Intentar sonar ya: si el navegador lo permite (o si el usuario ya tocó algo antes, por ejemplo al volver
   // de un juego con ESC) arranca sola. Si no, queda esperando el primer toque o tecla.
-  const music = ensureMenuAudio();
-  let hint = null;
-  setTimeout(() => {
-    // sin música todavía: pantalla de "tocá para empezar" (el toque desbloquea el audio)
-    if (music.isRunning() || !document.querySelector('.menu')) return;
-    hint = document.createElement('div');
-    hint.className = 'tap-splash';
-    hint.dataset.hint = '';
-    hint.innerHTML = '<span>🎵</span><strong>Tocá para empezar</strong><small>con música</small>';
-    app.appendChild(hint);
-  }, 450);
+  ensureMenuAudio(); // suena sola si el navegador lo permite; si no, arranca con el primer toque o tecla (ver `arm`)
   const arm = () => {
     window.removeEventListener('pointerdown', arm);
     window.removeEventListener('keydown', arm);
-    app.querySelector('[data-hint]')?.remove();
     if (document.querySelector('.menu') || document.querySelector('.shop')) ensureMenuAudio();
   };
   window.addEventListener('pointerdown', arm);
