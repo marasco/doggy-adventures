@@ -31,7 +31,7 @@ export function start(container, { exit }) {
   scene.add(sun, sun.target);
   const world = buildWorld(scene);
   world.attach(level);
-  const dachshund = createDachshund(store.equipped());
+  const dachshund = createDachshund(store.equipped(), store.dog());
   scene.add(dachshund.root);
   dachshund.root.traverse((o) => {
     if (o.isMesh) o.castShadow = true;

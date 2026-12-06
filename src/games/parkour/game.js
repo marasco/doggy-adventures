@@ -199,7 +199,7 @@ export function start(container, { exit }) {
   const boneViews = new Map();
 
   // ---------- doggy ----------
-  const dachshund = createDachshund(store.equipped());
+  const dachshund = createDachshund(store.equipped(), store.dog());
   dachshund.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   const dogHolder = new THREE.Group();
   dogHolder.add(dachshund.root);

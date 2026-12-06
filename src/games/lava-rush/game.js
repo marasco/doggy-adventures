@@ -31,7 +31,7 @@ export function start(container, { exit }) {
   addEnvironment(renderer, scene, { intensity: 0.15 });
   const world = buildLavaWorld(scene);
   world.attach(level);
-  const dachshund = createDachshund(store.equipped());
+  const dachshund = createDachshund(store.equipped(), store.dog());
   scene.add(dachshund.root);
   dachshund.root.traverse((o) => {
     if (o.isMesh) o.castShadow = true;

@@ -1,17 +1,19 @@
 import * as THREE from 'three';
 import { createDachshund } from './games/dachshund-jump/dachshund.js';
-import { COSTUMES } from './shared/costumes.js';
+import { COSTUMES, DOGS } from './shared/costumes.js';
 import { store } from './shared/store.js';
 import { setupRenderer, addEnvironment, disposeEnvironment, createSun } from './shared/quality.js';
 
 // Una imagen por disfraz, dibujada una sola vez con three (fondo transparente + sombra suave) y guardada como data URL.
 const PW = 540;
 const PH = 375;
+// qué se dibuja en la tienda: cada perro (con el disfraz clásico) y cada disfraz (sobre el perro marrón)
+const ITEMS = [...DOGS.map((d) => ({ key: `dog:${d.id}`, costume: 'classic', dog: d.id })), ...COSTUMES.map((c) => ({ key: c.id, costume: c.id, dog: 'cafe' }))];
 const previews = new Map();
 let job = null; // trabajo en curso: una imagen por cuadro para no congelar la pantalla
 const listeners = new Set();
 function startPreviews() {
-  if (job || previews.size === COSTUMES.length) return;
+  if (job || previews.size === ITEMS.length) return;
   job = true;
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   setupRenderer(renderer, { exposure: 1.05 });
@@ -37,16 +39,16 @@ function startPreviews() {
   const camera = new THREE.PerspectiveCamera(30, PW / PH, 0.1, 50);
   camera.position.set(0.45, 1.2, 4.75);
   camera.lookAt(0.3, 0.74, 0);
-  const queue = COSTUMES.map((c) => c.id).filter((id) => !previews.has(id));
+  const queue = ITEMS.filter((it) => !previews.has(it.key));
   const step = () => {
-    const id = queue.shift();
-    if (id) {
-      const dog = createDachshund(id);
+    const it = queue.shift();
+    if (it) {
+      const dog = createDachshund(it.costume, it.dog);
       dog.root.rotation.y = -0.5; // 3/4, para que se vea la cara
       dog.update(0, { dir: 1, speed: 0, grounded: true, vy: 0, time: 0.4 });
       scene.add(dog.root);
       renderer.render(scene, camera);
-      previews.set(id, renderer.domElement.toDataURL('image/png'));
+      previews.set(it.key, renderer.domElement.toDataURL('image/png'));
       scene.remove(dog.root);
       dog.dispose();
       listeners.forEach((fn) => fn());
@@ -88,6 +90,29 @@ export function showShop(app, { onBack }) {
           <div class="coins">${coin}<strong>${coins}</strong><small>monedas</small></div>
         </header>
         <p class="shop-msg" role="status" aria-live="polite">${message}</p>
+        <h2 class="shop-sub">Perros</h2>
+        <div class="shop-grid">
+          ${DOGS.map((d, i) => {
+            const owned = store.ownsDog(d.id);
+            const equipped = store.dog() === d.id;
+            const missing = d.price - coins;
+            const action = equipped
+              ? '<button disabled>Puesto</button>'
+              : owned
+                ? `<button data-equip-dog="${d.id}">Ponerle</button>`
+                : missing > 0
+                  ? `<button disabled title="Te faltan ${missing} monedas">Faltan ${missing}</button>`
+                  : `<button class="buy" data-buy-dog="${d.id}">Comprar</button>`;
+            const badge = equipped ? '<em class="badge on">Puesto</em>' : owned ? '<em class="badge own">Tuyo</em>' : '';
+            return `<article class="shop-card${equipped ? ' on' : ''}${owned ? ' owned' : ''}" data-dog="${d.id}" style="--i:${i}">
+              <div class="shop-img">${badge}<img data-img="dog:${d.id}" alt="Perro ${d.name}" width="540" height="375" /></div>
+              <strong>${d.name}</strong>
+              <span class="price">${owned ? (d.price ? 'Tuyo' : 'Gratis') : `${coin}${d.price.toLocaleString('es-AR')}`}</span>
+              ${action}
+            </article>`;
+          }).join('')}
+        </div>
+        <h2 class="shop-sub">Disfraces</h2>
         <div class="shop-grid">
           ${COSTUMES.map((c) => {
             const owned = store.owns(c.id);
@@ -101,10 +126,10 @@ export function showShop(app, { onBack }) {
                   ? `<button disabled title="Te faltan ${missing} monedas">Faltan ${missing}</button>`
                   : `<button class="buy" data-buy="${c.id}">Comprar</button>`;
             const badge = equipped ? '<em class="badge on">Puesto</em>' : owned ? '<em class="badge own">Tuyo</em>' : '';
-            return `<article class="shop-card${equipped ? ' on' : ''}${owned ? ' owned' : ''}" data-costume="${c.id}" style="--i:${COSTUMES.indexOf(c)}">
+            return `<article class="shop-card${equipped ? ' on' : ''}${owned ? ' owned' : ''}" data-costume="${c.id}" style="--i:${COSTUMES.indexOf(c) + DOGS.length}">
               <div class="shop-img">${badge}<img data-img="${c.id}" alt="Disfraz de ${c.name}" width="540" height="375" /></div>
               <strong>${c.name}</strong>
-              <span class="price">${owned ? (c.price ? 'Tuyo' : 'Gratis') : `${coin}${c.price}`}</span>
+              <span class="price">${owned ? (c.price ? 'Tuyo' : 'Gratis') : `${coin}${c.price.toLocaleString('es-AR')}`}</span>
               ${action}
             </article>`;
           }).join('')}
@@ -122,6 +147,26 @@ export function showShop(app, { onBack }) {
           : r.reason === 'funds'
             ? `No te alcanzan las monedas: te faltan ${r.missing}.`
             : '';
+        render();
+      }),
+    );
+    app.querySelectorAll('[data-buy-dog]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const id = b.dataset.buyDog;
+        const name = DOGS.find((d) => d.id === id).name;
+        const r = store.buyDog(id);
+        message = r.ok
+          ? `¡Perro comprado y puesto: ${name}!`
+          : r.reason === 'funds'
+            ? `No te alcanzan las monedas: te faltan ${r.missing}.`
+            : '';
+        render();
+      }),
+    );
+    app.querySelectorAll('[data-equip-dog]').forEach((b) =>
+      b.addEventListener('click', () => {
+        store.equipDog(b.dataset.equipDog);
+        message = '';
         render();
       }),
     );

@@ -25,7 +25,7 @@ export function start(container, { exit }) {
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 500);
   addEnvironment(renderer, scene, { intensity: 0.45 });
   const world = buildRopeWorld(scene);
-  const dachshund = createDachshund(store.equipped());
+  const dachshund = createDachshund(store.equipped(), store.dog());
   scene.add(dachshund.root);
   dachshund.root.traverse((o) => {
     if (o.isMesh) o.castShadow = true; // el perro proyecta sombra sobre la soga

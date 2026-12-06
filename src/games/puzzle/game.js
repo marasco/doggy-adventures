@@ -31,7 +31,7 @@ export function start(container, { exit }) {
   const world = buildPuzzleWorld(scene, renderer);
   const audio = createAudio('puzzle');
 
-  const dog = createDachshund(store.equipped());
+  const dog = createDachshund(store.equipped(), store.dog());
   dog.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   dog.root.scale.setScalar(2.2); // visto desde arriba doggy es angosto: se agranda para que se vea bien
   scene.add(dog.root);

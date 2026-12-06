@@ -127,7 +127,7 @@ export function start(container, { exit }) {
     const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
     return length / Math.max(size.x, size.z, 0.01);
   };
-  const dog = createDachshund(store.equipped());
+  const dog = createDachshund(store.equipped(), store.dog());
   dog.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   const dogHolder = new THREE.Group();
   dogHolder.add(dog.root);

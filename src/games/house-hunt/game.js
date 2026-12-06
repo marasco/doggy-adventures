@@ -259,7 +259,7 @@ export function start(container, { exit }) {
   }
 
   // ---------- doggy ----------
-  const dog = createDachshund(store.equipped());
+  const dog = createDachshund(store.equipped(), store.dog());
   dog.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   const dogHolder = new THREE.Group();
   dogHolder.add(dog.root);

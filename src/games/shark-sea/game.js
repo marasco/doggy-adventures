@@ -36,7 +36,7 @@ export function start(container, { exit }) {
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 500);
   addEnvironment(renderer, scene, { intensity: 0.6 });
   const world = buildSeaWorld(scene);
-  const dachshund = createDachshund(store.equipped());
+  const dachshund = createDachshund(store.equipped(), store.dog());
   scene.add(dachshund.root);
   const audio = createAudio('sea');
 

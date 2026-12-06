@@ -4,6 +4,14 @@ import { canvasTexture, makeNoise } from '../../shared/quality.js';
 const FUR = 0xa4501f;
 const FUR_DARK = 0x6a3515;
 
+// Los perros (colores de pelaje). `tan`: el negro y marrón lleva manchas marrones (hocico, cejas, pecho y patas).
+const DOGS = {
+  cafe: { fur: FUR, dark: FUR_DARK, sheen: 0xffd9b0 },
+  bicolor: { fur: 0x3b302b, dark: 0x1e1713, sheen: 0xb89a80, tan: 0xb8702f },
+  crema: { fur: 0xcfa43e, dark: 0xa77c28, sheen: 0xffe9a8 },
+  gris: { fur: 0x8f959c, dark: 0x5e646b, sheen: 0xe3e8f0 },
+};
+
 // ---------- texturas procedurales (se arman una sola vez y las comparten todos los perros) ----------
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -147,7 +155,7 @@ function finShape(pts) {
 // Perro salchicha hecho con primitivas. Origen = centro del cuerpo a nivel de patas,
 // mira hacia +x. `root` se orienta con la pendiente; `model` se da vuelta al cambiar de sentido.
 // Los disfraces (ver setCostume) tiñen el pelaje y agregan piezas; ids en src/shared/costumes.js.
-export function createDachshund(costume = 'classic') {
+export function createDachshund(costume = 'classic', dogId = 'cafe') {
   const T = textures();
   const root = new THREE.Group();
   const model = new THREE.Group();
@@ -168,6 +176,8 @@ export function createDachshund(costume = 'classic') {
     sheenColor: new THREE.Color(0xffd9b0),
   });
   const furDark = new THREE.MeshStandardMaterial({ color: FUR_DARK, map: T.fur, bumpMap: T.furBump, bumpScale: 0.4, roughness: 0.9 });
+  // pelaje de las partes que en el perro negro y marrón van marrones (hocico, pecho, patas); en los demás es igual a `fur`
+  const furB = fur.clone();
   const nose = new THREE.MeshPhysicalMaterial({ color: 0x0c0a0a, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
   const iris = new THREE.MeshPhysicalMaterial({ color: 0x6d3511, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });
   const pupilMat = new THREE.MeshPhysicalMaterial({ color: 0x050403, roughness: 0.1, clearcoat: 1 });
@@ -196,7 +206,7 @@ export function createDachshund(costume = 'classic') {
   const torso = add(body, shade(new THREE.CapsuleGeometry(0.27, 1.05, 10, 28), 'x'), fur, 0, 0.64, 0);
   torso.rotation.z = Math.PI / 2;
   torso.scale.set(1, 1, 0.9);
-  const chest = add(body, shade(sph(0.3, 24, 18), 'y'), fur, 0.46, 0.62, 0);
+  const chest = add(body, shade(sph(0.3, 24, 18), 'y'), furB, 0.46, 0.62, 0);
   chest.scale.set(1.05, 1.02, 0.9);
   const rump = add(body, shade(sph(0.27, 20, 14), 'y'), fur, -0.55, 0.62, 0);
   rump.scale.set(1, 0.98, 0.88);
@@ -210,10 +220,10 @@ export function createDachshund(costume = 'classic') {
   head.position.set(0.98, 0.98, 0);
   body.add(head);
   add(head, shade(sph(0.26, 24, 18), 'y'), fur, 0, 0, 0).scale.set(1, 0.95, 0.9);
-  const snout = add(head, shade(sph(0.1, 20, 14), 'y'), fur, 0.33, -0.09, 0);
+  const snout = add(head, shade(sph(0.1, 20, 14), 'y'), furB, 0.33, -0.09, 0);
   snout.scale.set(2.5, 0.98, 0.98);
   snout.rotation.z = -0.1;
-  const jaw = add(head, shade(sph(0.075, 16, 10), 'y'), fur, 0.28, -0.17, 0);
+  const jaw = add(head, shade(sph(0.075, 16, 10), 'y'), furB, 0.28, -0.17, 0);
   jaw.scale.set(2.3, 0.55, 0.9);
   jaw.rotation.z = -0.06;
   const noseMesh = add(head, sph(0.062, 16, 12), nose, 0.585, -0.07, 0);
@@ -222,6 +232,7 @@ export function createDachshund(costume = 'classic') {
 
   // ojos: iris cálido, pupila, brillo y ceja
   const pupils = [];
+  const browSpots = [];
   for (const s of [-1, 1]) {
     const eye = new THREE.Group();
     eye.position.set(0.14, 0.08, s * 0.185);
@@ -233,6 +244,9 @@ export function createDachshund(costume = 'classic') {
     const brow = add(head, sph(0.04, 10, 8), furDark, 0.15, 0.175, s * 0.16, tiny);
     brow.scale.set(1.5, 0.45, 0.7);
     brow.rotation.z = 0.12;
+    const spot = add(head, sph(0.05, 10, 8), furB, 0.17, 0.2, s * 0.15, tiny); // ceja marrón del perro negro y marrón
+    spot.scale.set(1.3, 0.6, 0.8);
+    browSpots.push(spot);
   }
 
   // bigotes finos
@@ -316,9 +330,9 @@ export function createDachshund(costume = 'classic') {
     model.add(hip);
     if (key[0] === 'b') add(hip, gHaunch, fur, -0.01, -0.03, 0).scale.set(1.05, 1.15, 0.85);
     add(hip, gThigh, fur, 0, -0.09, 0);
-    add(hip, gKnee, fur, 0, -0.245, 0);
-    add(hip, gShin, fur, 0.005, -0.32, 0);
-    const paw = add(hip, gPaw, fur, 0.04, -0.395, 0);
+    add(hip, gKnee, furB, 0, -0.245, 0);
+    add(hip, gShin, furB, 0.005, -0.32, 0);
+    const paw = add(hip, gPaw, furB, 0.04, -0.395, 0);
     paw.scale.set(1.6, 0.68, 1.15);
     add(hip, gPad, padMat, 0.03, -0.442, 0, tiny);
     for (const dz of [-0.035, 0, 0.035]) {
@@ -520,6 +534,118 @@ export function createDachshund(costume = 'classic') {
         }
       }
     },
+
+    // rata: pelaje gris, orejas redondas rosadas, nariz rosa, bigotes largos, dientes de adelante y cola larga y pelada
+    rata() {
+      fur.color.set(0x8b8794);
+      furDark.color.set(0x66626f);
+      nose.color.set(0xea8fa6);
+      iris.color.set(0x2a1a1a);
+      whiskers.forEach((w) => w.scale.set(1.7, 1, 1));
+      whiskerMat.color.set(0xffffff);
+      ears.forEach((e) => (e.visible = false));
+      const pink = M(0xf4a3b8, { roughness: 0.55 });
+      for (const s of [-1, 1]) {
+        const g = exGroup(head, -0.04, 0.2, s * 0.16);
+        g.rotation.x = s * 0.45;
+        const outer = add(g, shade(sph(0.15, 16, 12), 'y'), fur, 0, 0.11, 0);
+        outer.scale.set(1, 1, 0.3);
+        const inner = add(g, sph(0.095, 14, 10), pink, 0.01, 0.11, s * 0.03, tiny);
+        inner.scale.set(1, 1, 0.3);
+      }
+      const toothMat = M(0xfffff0, { roughness: 0.3 });
+      for (const s of [-1, 1]) {
+        const t = ex(head, new THREE.BoxGeometry(0.04, 0.085, 0.045), toothMat, 0.55, -0.17, s * 0.024, tiny);
+        t.rotation.z = -0.1;
+      }
+      // cola larga y fina, rosada, sin pelo
+      const tailMat = M(0xf0a2b6, { roughness: 0.5 });
+      const pts = [];
+      for (let i = 0; i <= 16; i++) pts.push(new THREE.Vector3(0.05 * i * 0.3 + Math.sin(i * 0.5) * 0.04, 0.06 + i * 0.075, Math.sin(i * 0.9) * 0.05));
+      ex(tailTip, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.017, 8), tailMat);
+    },
+
+    // pescado: pez payaso naranja con franjas blancas, aletas, ojos saltones y labios gruesos
+    pescado() {
+      fur.color.set(0xff8a2a);
+      fur.map = T.skin;
+      fur.bumpMap = T.skinBump;
+      fur.bumpScale = 0.1;
+      fur.roughness = 0.35;
+      fur.sheenColor.set(0xffd9a0);
+      fur.needsUpdate = true;
+      furDark.color.set(0xe0661a);
+      nose.color.set(0xe0661a);
+      ears.forEach((e) => (e.visible = false));
+      whiskers.forEach((w) => (w.scale.set(0.01, 0.01, 0.01)));
+      pupils.forEach((p) => p.parent.scale.set(0.01, 0.01, 0.01)); // los ojos de pez van aparte
+      const finMat = M(0xff7a1a, { roughness: 0.4, side: THREE.DoubleSide });
+      const white = M(0xffffff, { roughness: 0.35 });
+      const edge = M(0x1c1c22, { roughness: 0.5 });
+      // franjas blancas con borde oscuro alrededor del cuerpo
+      for (const [x, k] of [[-0.3, 1], [0.12, 1.02], [0.52, 0.97]]) {
+        const ring = ex(body, new THREE.TorusGeometry(0.29 * k, 0.034, 10, 36), white, x, 0.64, 0);
+        ring.rotation.y = Math.PI / 2;
+        ring.scale.set(1, 0.98, 1);
+        for (const d of [-0.04, 0.04]) {
+          const e = ex(body, new THREE.TorusGeometry(0.29 * k, 0.012, 8, 36), edge, x + d, 0.64, 0, tiny);
+          e.rotation.y = Math.PI / 2;
+        }
+      }
+      // aleta dorsal, aletas laterales y cola
+      ex(body, finShape([[0.4, 0], [0.2, 0.3, -0.1, 0.34], [-0.2, 0.26, -0.5, 0]]), finMat, 0.05, 0.88, 0);
+      for (const s of [-1, 1]) {
+        const pec = ex(body, finShape([[0, 0], [0.06, -0.14, 0.24, -0.28], [0.06, -0.06, -0.08, -0.02]]), finMat, 0.45, 0.6, s * 0.26);
+        pec.rotation.x = s * 0.8;
+      }
+      ex(tailTip, finShape([[-0.04, 0], [0.04, 0.2, 0.26, 0.52], [0.08, 0.3, -0.02, 0.3], [-0.08, 0.32, -0.24, 0.38], [-0.06, 0.15, -0.04, 0]]), finMat, 0, 0, 0);
+      // ojos saltones a los costados
+      for (const s of [-1, 1]) {
+        const eye = ex(head, sph(0.085, 16, 12), white, 0.13, 0.1, s * 0.2);
+        eye.scale.set(1, 1, 0.8);
+        ex(head, sph(0.05, 12, 10), M(0x050505, { roughness: 0.1 }), 0.17, 0.1, s * 0.255, tiny);
+        ex(head, sph(0.014, 8, 6), glint, 0.2, 0.125, s * 0.275, tiny);
+      }
+      // labios gruesos
+      const lips = M(0xff7aa0, { roughness: 0.3 }, THREE.MeshPhysicalMaterial);
+      ex(head, sph(0.07, 14, 10), lips, 0.56, -0.1, 0, tiny).scale.set(1, 0.75, 1.5);
+      ex(head, sph(0.07, 14, 10), lips, 0.53, -0.19, 0, tiny).scale.set(1, 0.7, 1.4);
+    },
+
+    // alienígena azul: pelaje azul, orejas enormes y puntiagudas, ojos negros grandes, panza clara y mechones en la cabeza
+    alien() {
+      fur.color.set(0x2a58d8);
+      fur.sheenColor.set(0x6a8cff);
+      furDark.color.set(0x2240a8);
+      nose.color.set(0x07070d);
+      iris.color.set(0x050508);
+      whiskers.forEach((w) => w.scale.set(0.01, 0.01, 0.01));
+      ears.forEach((e) => (e.visible = false));
+      pupils.forEach((p) => { p.parent.scale.set(1.75, 1.75, 1.5); });
+      noseMesh.scale.set(1.15, 1, 1.4);
+      const inner = M(0xd596c9, { roughness: 0.6 });
+      const darkBlue = M(0x2c4fb0, { roughness: 0.8 });
+      for (const s of [-1, 1]) {
+        const g = exGroup(head, -0.08, 0.14, s * 0.2);
+        g.rotation.x = s * 1.05; // salen hacia los costados y arriba
+        g.rotation.z = -0.15;
+        const outer = add(g, shade(new THREE.ConeGeometry(0.17, 0.85, 5, 1), 'y'), darkBlue, 0, 0.4, 0);
+        outer.scale.z = 0.4;
+        const lin = add(g, new THREE.ConeGeometry(0.11, 0.65, 5, 1), inner, 0.012, 0.34, s * 0.025, tiny);
+        lin.scale.z = 0.35;
+      }
+      // mechones en la cabeza
+      for (let i = 0; i < 3; i++) {
+        const t = ex(head, new THREE.ConeGeometry(0.03, 0.2, 6), darkBlue, -0.02 + i * 0.05, 0.27, (i - 1) * 0.07, tiny);
+        t.rotation.z = -0.25 + (i - 1) * 0.1;
+        t.rotation.x = (i - 1) * 0.3;
+      }
+      // panza y pecho más claros
+      const belly = ex(body, shade(sph(0.26, 20, 14), 'x'), M(0xa9c6f2, { roughness: 0.7 }), 0.18, 0.5, 0);
+      belly.scale.set(1.9, 0.75, 0.95);
+      // cola con punta oscura
+      ex(tailTip, sph(0.06, 12, 8), darkBlue, 0, 0.05, 0).scale.set(1, 1.5, 1);
+    },
   };
 
   function clearExtras() {
@@ -532,24 +658,40 @@ export function createDachshund(costume = 'classic') {
     costumeMats = [];
   }
 
+  let curCostume = costume;
+  let curDog = DOGS[dogId] ? dogId : 'cafe';
   function setCostume(id) {
+    curCostume = id;
     clearExtras();
-    fur.color.set(FUR);
+    const d = DOGS[curDog];
+    fur.color.set(d.fur);
     fur.map = T.fur;
     fur.bumpMap = T.furBump;
     fur.bumpScale = 0.5;
     fur.roughness = 0.88;
-    fur.sheenColor.set(0xffd9b0);
+    fur.sheenColor.set(d.sheen);
     fur.needsUpdate = true;
-    furDark.color.set(FUR_DARK);
+    furDark.color.set(d.dark);
     nose.color.set(0x0c0a0a);
     iris.color.set(0x6d3511);
-    pupils.forEach((p) => p.scale.set(1, 1, 1));
+    pupils.forEach((p) => { p.scale.set(1, 1, 1); p.parent.scale.set(1, 1, 1); });
+    noseMesh.scale.set(0.85, 0.75, 1.1);
     whiskers.forEach((w) => w.scale.set(1, 1, 1));
     whiskerMat.color.set(0xece6da);
     ears.forEach((e) => (e.visible = true));
     tail.scale.set(1, 1, 1);
     (costumes[id] || costumes.classic)();
+    // las manchas marrones del perro negro y marrón solo se ven si el disfraz no cambió el pelaje
+    const keepsFur = fur.color.getHex() === new THREE.Color(d.fur).getHex() && fur.map === T.fur;
+    for (const k of ['color', 'map', 'bumpMap', 'bumpScale', 'roughness', 'sheenColor']) furB[k] = fur[k]?.clone ? fur[k].clone() : fur[k];
+    if (d.tan && keepsFur) furB.color.set(d.tan);
+    furB.needsUpdate = true;
+    browSpots.forEach((b) => (b.visible = !!d.tan && keepsFur));
+  }
+  // cambia el perro (color de pelaje) sin perder el disfraz puesto
+  function setDog(id) {
+    curDog = DOGS[id] ? id : 'cafe';
+    setCostume(curCostume);
   }
   setCostume(costume);
 
@@ -559,6 +701,7 @@ export function createDachshund(costume = 'classic') {
   return {
     root,
     setCostume,
+    setDog,
     dispose() {
       clearExtras();
       root.traverse((c) => c.geometry?.dispose());

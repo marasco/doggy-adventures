@@ -150,7 +150,8 @@ Web Audio, una pista por juego), `record.js` (récords) y `sky.js` (sol y nubes)
 ## Monedas y tienda
 Cada hueso (juego 1), cada gato saltado (juego 2) y cada edificio nuevo (juego 3) y cada tiburón esquivado (juego 4) suma 1 moneda al perfil del jugador (`src/shared/store.js`, en `localStorage`, compartido por todos los juegos).
 El menú muestra el marcador y un botón **Tienda** (`src/shop.js`) con los disfraces de `src/shared/costumes.js`:
-Pancho 75 · Unicornio 100 · Gato 150 · Conejo 175 · Tiburón 200. Comprar resta el precio; sin saldo no se puede.
+Pancho 75 · Unicornio 100 · Gato 150 · Conejo 175 · Tiburón 200 · Rata 1000 · Pescado 5000 · Alienígena azul 15000. Comprar resta el precio; sin saldo no se puede.
+Arriba de los disfraces hay cuatro **perros** (color del pelaje, aparte del disfraz): Marrón (gratis, el primero), Negro y marrón 1000, Amarillo claro 10000 y Gris 25000. El elegido se usa en todos los juegos en 3D (`createDachshund(disfraz, perro)`).
 Cada disfraz se arma en `dachshund.js` (`costumes`); para sumar uno, agregalo ahí y en el catálogo.
 
 Para sumar un juego: carpeta nueva en `src/games/` que exporte `start(container, { exit })`
