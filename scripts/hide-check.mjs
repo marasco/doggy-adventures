@@ -1,4 +1,4 @@
-import { generate, resolve, look, isDone, nearestCat, CFG, START, SIZE, DOG_R } from '../src/games/hide-seek/hide.js';
+import { resolveDog, turnDog, moveDog, BODY, generate, resolve, look, isDone, nearestCat, CFG, START, SIZE, DOG_R } from '../src/games/hide-seek/hide.js';
 
 let ok = true;
 const check = (name, cond) => { console.log((cond ? 'ok     ' : 'FALLA  ') + name); if (!cond) ok = false; };
@@ -40,6 +40,17 @@ console.log(`(generar 120 jardines: ${Date.now() - t0} ms)`);
     for (const q of h.obstacles) if (Math.abs(rx - q.x) < q.w / 2 - 0.01 && Math.abs(rz - q.z) < q.d / 2 - 0.01) bad++;
   }
   check('doggy nunca queda dentro de un obstáculo', bad === 0);
+  let bad2 = 0, px = START.x, pz = START.z, yaw = Math.PI / 2, ang = 0;
+  for (let n = 0; n < 20000; n++) {
+    if (n % 40 === 0) ang = Math.random() * 6.3;
+    [px, pz] = moveDog(h.obstacles, px, pz, px + Math.cos(ang) * 0.1, pz + Math.sin(ang) * 0.1, yaw);
+    for (const kk of [-1, 1]) {
+      const hx = px + Math.cos(yaw) * BODY.off * kk, hz = pz - Math.sin(yaw) * BODY.off * kk;
+      for (const q of h.obstacles) if (Math.hypot(Math.max(q.x - q.w / 2 - hx, 0, hx - q.x - q.w / 2), Math.max(q.z - q.d / 2 - hz, 0, hz - q.z - q.d / 2)) < BODY.r - 0.1) bad2++;
+    }
+    let d = Math.atan2(-Math.sin(ang), Math.cos(ang)) - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw = turnDog(h.obstacles, px, pz, yaw, yaw + d * 0.25);
+  }
+  check('ni la cabeza ni la cola entran en los obstáculos', bad2 === 0);
 
   check('lejos no encuentra nada', look(h, START.x, START.z).length === 0);
   const c = h.cats[0];

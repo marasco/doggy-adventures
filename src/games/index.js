@@ -14,6 +14,9 @@ import { start as mazeChase } from './maze-chase/game.js';
 import { start as houseHunt } from './house-hunt/game.js';
 import { start as hideSeek } from './hide-seek/game.js';
 import { start as parkour } from './parkour/game.js';
+import { start as superDoggy } from './super-doggy/game.js';
+import { start as dogJackson } from './dog-jackson/game.js';
+import { start as doggyTurbo } from './doggy-turbo/game.js';
 
 export const games = [
   {
@@ -78,5 +81,26 @@ export const games = [
     title: 'Parkour',
     blurb: 'Corré por las azoteas: saltá, agachate y esquivá sin parar.',
     start: parkour,
+  },
+  {
+    id: 'doggy-turbo',
+    section: 'endless',
+    title: 'Doggy Turbo',
+    blurb: 'Corré a toda velocidad por colinas y rulos, saltá pozos y pisá gatos.',
+    start: doggyTurbo,
+  },
+  {
+    id: 'super-doggy',
+    section: 'finite',
+    title: 'Super Doggy',
+    blurb: 'Corré y saltá de costado hasta la bandera, como en los clásicos.',
+    start: superDoggy,
+  },
+  {
+    id: 'dog-jackson',
+    section: 'finite',
+    title: 'Dog Jackson',
+    blurb: 'Bailá en el escenario: tocá las flechas justo cuando lleguen a la cuerda.',
+    start: dogJackson,
   },
 ];

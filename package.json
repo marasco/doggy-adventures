@@ -16,7 +16,11 @@
     "test:maze": "node scripts/maze-check.mjs",
     "test:parkour": "node scripts/parkour-check.mjs",
     "test:hide": "node scripts/hide-check.mjs",
-    "test:house": "node scripts/house-check.mjs"
+    "test:house": "node scripts/house-check.mjs",
+    "test:super": "node scripts/super-check.mjs",
+    "test:dance": "node scripts/dance-check.mjs",
+    "test:turbo": "node scripts/turbo-check.mjs",
+    "test:i18n": "node scripts/i18n-check.mjs"
   },
   "dependencies": {
     "three": "^0.187.0",

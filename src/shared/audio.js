@@ -1,5 +1,6 @@
 import barkUrl from '../assets/sounds/ladrido1.mp3';
 import catUrl from '../assets/sounds/gatito1.mp3';
+import { settings } from './settings.js';
 
 // Sonido con Web Audio: los efectos y la música se sintetizan; solo el ladrido y el maullido son archivos mp3 (src/assets/sounds). El AudioContext se crea en el primer gesto del usuario.
 const TRACKS = {
@@ -165,6 +166,42 @@ const TRACKS = {
     padVol: 0.04,
     perc: 0.08,
   },
+  // super doggy: alegre y saltarín, en do mayor (do – la menor – fa – sol)
+  super: {
+    tempo: 0.15,
+    gain: 0.2,
+    bass: [131, 0, 196, 0, 131, 0, 196, 0, 110, 0, 165, 0, 110, 0, 165, 0, 87, 0, 131, 0, 87, 0, 131, 0, 98, 0, 147, 0, 98, 0, 147, 0],
+    bassType: 'triangle',
+    bassVol: 0.4,
+    bassLen: 1.2,
+    bassAttack: 0.005,
+    mel: [659, 0, 659, 0, 523, 659, 0, 784, 0, 0, 392, 0, 0, 0, 0, 0, 440, 0, 523, 0, 440, 0, 392, 0, 330, 0, 392, 440, 0, 523, 440, 0],
+    melType: 'square',
+    melVol: 0.1,
+    melLen: 0.7,
+    melAttack: 0.004,
+    pad: [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]],
+    padVol: 0.035,
+    perc: 0.05,
+  },
+  // doggy turbo: rápido y brillante, en la mayor con bajo en corcheas
+  turbo: {
+    tempo: 0.12,
+    gain: 0.21,
+    bass: [110, 110, 165, 110, 110, 165, 110, 165, 147, 147, 220, 147, 147, 220, 147, 220, 131, 131, 196, 131, 131, 196, 131, 196, 165, 165, 247, 165, 165, 247, 165, 247],
+    bassType: 'sawtooth',
+    bassVol: 0.2,
+    bassLen: 0.9,
+    bassAttack: 0.004,
+    mel: [880, 0, 988, 1109, 0, 988, 880, 0, 740, 0, 880, 988, 0, 880, 740, 0, 784, 0, 880, 988, 0, 880, 784, 0, 659, 0, 740, 784, 0, 988, 880, 0],
+    melType: 'square',
+    melVol: 0.1,
+    melLen: 0.7,
+    melAttack: 0.003,
+    pad: [[220, 277, 330], [294, 370, 440], [262, 330, 392], [330, 415, 494]],
+    padVol: 0.035,
+    perc: 0.09,
+  },
   // menú: amable y con un poco de ritmo (do – la menor – fa – sol)
   menu: {
     tempo: 0.32,
@@ -185,12 +222,16 @@ const TRACKS = {
   },
 };
 
-// track: 'city' | 'rope' | 'lava' | 'menu' | 'sea' | 'puzzle' | 'maze' | 'house' | 'hide' | 'parkour'
+// track: 'city' | 'rope' | 'lava' | 'menu' | 'sea' | 'puzzle' | 'maze' | 'house' | 'hide' | 'parkour' | 'super' | 'turbo'
 export function createAudio(track = 'city') {
   let ctx = null;
   let master = null;
   let musicGain = null;
-  let muted = false;
+  let muted = settings.muted(); // el sonido es global: lo manda la palanca de configuración
+  const unsub = settings.subscribe((st) => {
+    muted = st.muted;
+    if (master) master.gain.value = muted ? 0 : 0.6;
+  });
   let musicTimer = 0;
   let nextNote = 0;
   let step = 0;
@@ -426,13 +467,13 @@ export function createAudio(track = 'city') {
       musicTimer = 0;
     },
     toggleMute() {
-      muted = !muted;
-      if (master) master.gain.value = muted ? 0 : 0.6;
+      settings.setMuted(!muted); // avisa a todos (incluida nuestra propia suscripción)
       return muted;
     },
     isMuted: () => muted,
     isRunning: () => ctx?.state === 'running',
     dispose() {
+      unsub();
       clearInterval(musicTimer);
       musicTimer = 0;
       ctx?.close().catch(() => {}); // si ya estaba cerrado, no es un error

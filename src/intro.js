@@ -1,4 +1,5 @@
 import logoUrl from './assets/studios-logo.png';
+import { settings } from './shared/settings.js';
 import introSoundUrl from './assets/sounds/intro.mp3';
 
 // Presentación de la marca (como el logo de un estudio al abrir un juego): fondo negro, el logo aparece con un fade in
@@ -25,7 +26,7 @@ export function playIntro({ onReveal, sound = introSoundUrl } = {}) {
     document.body.appendChild(el);
 
     const audio = sound ? new Audio(sound) : null;
-    if (audio) audio.volume = 0.7; // volumen de la presentación: 70 %
+    if (audio) { audio.volume = 0.7; audio.muted = settings.muted(); } // volumen de la presentación: 70 %
 
     let started = false;
     let revealed = false;

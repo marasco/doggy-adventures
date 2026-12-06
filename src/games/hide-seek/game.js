@@ -7,7 +7,7 @@ import { loadBest, saveBest } from '../../shared/record.js';
 import { store } from '../../shared/store.js';
 import { createCurtain } from '../../shared/curtain.js';
 import { setupRenderer, canvasTexture } from '../../shared/quality.js';
-import { SIZE, THEMES, START, CFG, generate, resolve, look, nearestCat, isDone, mulberry32 } from './hide.js';
+import { SIZE, THEMES, START, CFG, generate, moveDog, turnDog, look, nearestCat, isDone, mulberry32 } from './hide.js';
 
 const BEST_KEY = 'doggy-adventures:hide:best-time';
 const SPEED = 6.6;
@@ -193,6 +193,7 @@ export function start(container, { exit }) {
   dogHolder.add(dog.root);
   dog.root.scale.setScalar(fit(dog.root, 3.4));
   scene.add(dogHolder);
+  const followers = [], trail = [], TRAIL_STEP = 0.3;
   const catViews = garden.cats.map((c, i) => {
     const cat = createCat(CAT_COLORS[i]);
     const holder = new THREE.Group();
@@ -337,20 +338,43 @@ export function start(container, { exit }) {
     const k = 1 - Math.exp(-dt * 14);
     vel.x += ((ix / len) * SPEED - vel.x) * k;
     vel.z += ((iz / len) * SPEED - vel.z) * k;
-    [pos.x, pos.z] = resolve(garden.obstacles, pos.x + vel.x * dt, pos.z + vel.z * dt);
+    [pos.x, pos.z] = moveDog(garden.obstacles, pos.x, pos.z, pos.x + vel.x * dt, pos.z + vel.z * dt, yaw);
     const sp = Math.hypot(vel.x, vel.z);
     if (sp > 0.6) {
       let d = Math.atan2(-vel.z, vel.x) - yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      yaw += d * (1 - Math.exp(-dt * 16));
+      yaw = turnDog(garden.obstacles, pos.x, pos.z, yaw, yaw + d * (1 - Math.exp(-dt * 16)));
     }
     if (state === 'done') yaw += dt * 6;
+
+    // rastro del perro: los gatos encontrados lo siguen por el mismo camino
+    {
+      const lt = trail[trail.length - 1];
+      if (!lt || Math.hypot(pos.x - lt.x, pos.z - lt.z) > TRAIL_STEP) trail.push({ x: pos.x, z: pos.z });
+      if (trail.length > 400) trail.splice(0, trail.length - 400);
+    }
+    followers.forEach((v, k) => {
+      const back = Math.round(((k + 1) * 2.0) / TRAIL_STEP);
+      const tp = trail[Math.max(0, trail.length - 1 - back)];
+      const dx = tp.x - v.px, dz = tp.z - v.pz, d = Math.hypot(dx, dz);
+      v.speed = 0;
+      if (d > 0.15) {
+        const step = Math.min(d, Math.min(14, 3 + d * 3) * dt);
+        v.px += (dx / d) * step; v.pz += (dz / d) * step;
+        v.speed = step / Math.max(dt, 1e-4);
+        let a = Math.atan2(-dz, dx) - v.yaw;
+        a = Math.atan2(Math.sin(a), Math.cos(a));
+        v.yaw += a * (1 - Math.exp(-dt * 12));
+      }
+    });
 
     if (state === 'play') {
       for (const c of look(garden, pos.x, pos.z)) {
         const v = catViews[c.id];
         v.hop = 1.2;
         v.glow.intensity = 18;
+        v.px = c.x; v.pz = c.z; v.yaw = c.yaw;
+        followers.push(v);
         audio.play('meow');
         audio.play('coin');
         burst(c.x, 1.4, c.z, 40, [0xffd23f, 0xff6f9c, 0x4dd0ff, 0xffffff], 4, 2.2);
@@ -380,8 +404,13 @@ export function start(container, { exit }) {
     lamp.intensity += (lampTarget - lamp.intensity) * (1 - Math.exp(-dt * 6));
     for (const v of catViews) {
       v.hop = Math.max(0, v.hop - dt);
-      v.holder.position.y = v.c.found ? Math.abs(Math.sin(t * 6)) * 0.35 * Math.min(1, v.hop + 0.15) : 0;
-      v.cat.update(v.c.found ? dt : 0, t, v.c.found ? 6 : 0);
+      if (v.c.found) {
+        v.holder.position.set(v.px, state === 'done' ? Math.abs(Math.sin(t * 6 + v.px)) * 0.35 : Math.abs(Math.sin(t * 6)) * 0.35 * Math.min(1, v.hop), v.pz);
+        v.holder.rotation.y = v.yaw;
+        v.glow.position.set(v.px, 2.0, v.pz);
+        v.glow.intensity += (6 - v.glow.intensity) * (1 - Math.exp(-dt * 2)); // luz tenue que los acompaña
+        v.cat.update(dt, t, Math.min(8, v.speed || 0));
+      } else v.cat.update(0, t, 0);
     }
     updateParticles(dt);
     const kx = 1 - Math.exp(-dt * 5);
@@ -430,7 +459,7 @@ export function start(container, { exit }) {
     render(dt);
   }
   raf = requestAnimationFrame(frame);
-  if (import.meta.env.DEV) window.__hide = { scene, camera, THREE, garden, pos, get state() { return state; }, begin, skipCount: () => { countT = CFG.count - 0.05; } };
+  if (import.meta.env.DEV) window.__hide = { followers, trail, scene, camera, THREE, garden, pos, get state() { return state; }, begin, skipCount: () => { countT = CFG.count - 0.05; } };
 
   return {
     dispose() {

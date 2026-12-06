@@ -50,7 +50,7 @@ export const FURNITURE = [
   { kind: 'wardrobe', x: -5.5, z: 9.9, w: 4, d: 1.2, h: 1.6, color: 0x7a5231 },
   { kind: 'dresser', x: -2.5, z: 10.0, w: 2, d: 1.2, h: 1.0, color: 0xb88a5a },
   { kind: 'beanbag', x: -4.2, z: 5.6, w: 1.8, d: 1.8, h: 0.7, color: 0x5aa9a0 },
-  { kind: 'toybox', x: -4.8, z: 1.8, w: 1.6, d: 1.1, h: 0.7, color: 0xd9594c },
+  { kind: 'toybox', x: -7.6, z: 7.8, w: 1.6, d: 1.1, h: 0.7, color: 0xd9594c },
   // escritorio
   { kind: 'desk', x: 10, z: 9.8, w: 5, d: 1.3, h: 1.0, color: 0x9b7048 },
   { kind: 'chair', x: 10, z: 8.3, w: 0.9, d: 0.9, h: 0.9, color: 0x3c5a8a, rot: Math.PI },
@@ -67,7 +67,7 @@ export const FURNITURE = [
 export const SPOTS = [
   { x: -9, z: -4.6, cover: 'table' }, { x: -10, z: -9.6, cover: 'sofa' }, { x: -3.4, z: -5.3, cover: 'box' }, // living
   { x: 7.5, z: -5, cover: 'table' }, { x: 13.4, z: -4.9, cover: 'nook' }, { x: 3.2, z: -2.1, cover: 'basket' }, { x: 11.5, z: -1.7, cover: 'blanket' }, // cocina
-  { x: -11.2, z: 5.5, cover: 'bed' }, { x: -12.4, z: 2.5, cover: 'box' }, { x: -3.2, z: 3.6, cover: 'blanket' }, // dormitorio
+  { x: -11.2, z: 5.5, cover: 'bed' }, { x: -12.4, z: 2.5, cover: 'box' }, { x: -2.8, z: 8.0, cover: 'blanket' }, // dormitorio
   { x: 10, z: 9.8, cover: 'table' }, { x: 6, z: 6.4, cover: 'table' }, { x: 11.2, z: 1.8, cover: 'box' }, { x: 3.2, z: 2.6, cover: 'basket' }, // escritorio
 ].map((s) => ({ ...s, y: 0, room: roomOf(s.x, s.z) }));
 export const COVER_SIZE = 2.0;
@@ -113,6 +113,50 @@ export function resolve(x, z, r = DOG_R) {
   x = Math.max(-HALF.x + 0.05, Math.min(HALF.x - 0.05, x)); // las paredes del contorno ya frenan; esto es solo red de seguridad
   z = Math.max(-HALF.z + 0.05, Math.min(HALF.z - 0.05, z));
   return [x, z];
+}
+
+// doggy mide ~3.4 de largo: lo tratamos como tres círculos (cabeza, cuerpo y cola) para que no atraviese paredes ni muebles con el cuerpo
+export const BODY = { off: 0.7, r: 0.5 };
+export function resolveDog(x, z, yaw) {
+  const dx = Math.cos(yaw), dz = -Math.sin(yaw);
+  for (let pass = 0; pass < 5; pass++) {
+    for (const k of [0, 1, -1]) {
+      const cx = x + dx * BODY.off * k, cz = z + dz * BODY.off * k;
+      const [rx, rz] = resolve(cx, cz, k === 0 ? DOG_R : BODY.r);
+      x += rx - cx; z += rz - cz;
+    }
+  }
+  return [x, z];
+}
+
+// cuánto se mete el cuerpo (cabeza, centro o cola) en una pared o un mueble: 0 si no toca nada
+export function sink(x, z, yaw) {
+  const dx = Math.cos(yaw), dz = -Math.sin(yaw);
+  let worst = 0;
+  for (const k of [0, 1, -1]) {
+    const cx = x + dx * BODY.off * k, cz = z + dz * BODY.off * k;
+    const r = k === 0 ? DOG_R : BODY.r;
+    for (const [x0, z0, x1, z1] of rects) worst = Math.max(worst, r - Math.hypot(Math.max(x0 - cx, 0, cx - x1), Math.max(z0 - cz, 0, cz - z1)));
+  }
+  return worst;
+}
+// mueve a doggy de (x,z) a (nx,nz): se desliza por las paredes y, si de todos modos el cuerpo quedaría metido, se queda donde estaba
+export function moveDog(x, z, nx, nz, yaw) {
+  for (const [tx, tz] of [[nx, nz], [nx, z], [x, nz]]) {
+    const [rx, rz] = resolveDog(tx, tz, yaw);
+    if (sink(rx, rz, yaw) < 0.06) return [rx, rz];
+  }
+  return [x, z];
+}
+
+// gira a doggy hacia `target` solo si al girar no mete la cabeza o la cola en una pared o un mueble
+export function turnDog(x, z, yaw, target) {
+  for (const f of [1, 0.5, 0.25]) {
+    const y = yaw + (target - yaw) * f;
+    const [rx, rz] = resolveDog(x, z, y);
+    if (Math.hypot(rx - x, rz - z) < 0.03 && sink(x, z, y) < 0.06) return y;
+  }
+  return yaw;
 }
 
 // elige 5 escondites bien separados, repartidos por la casa

@@ -119,6 +119,50 @@ const SCENES = {
     <g transform="translate(58 78)"><ellipse rx="14" ry="5.5" fill="#9a4f22"/><circle cx="15" cy="-1" r="5.4" fill="#9a4f22"/><rect x="18" y="-3" width="8" height="4.4" rx="2.2" fill="#9a4f22"/><ellipse cx="14" cy="4.5" rx="2.6" ry="5" fill="#5c2c12"/><path d="M-14 0q-7 -2 -9 4" stroke="#9a4f22" stroke-width="2.6" stroke-linecap="round" fill="none"/><rect x="7" y="-5.5" width="2.6" height="11" fill="#ff0068"/></g>
     <g transform="translate(150 78)"><path d="M-11 6v-8a11 11 0 0 1 22 0v8l-4 -3 -3 3 -4 -3 -4 3 -3 -3z" fill="#3b6bff"/><path d="M-9 -10l-2 -8 7 4zM9 -10l2 -8 -7 4z" fill="#3b6bff"/><circle cx="-4" cy="-3" r="2.4" fill="#fff"/><circle cx="4" cy="-3" r="2.4" fill="#fff"/><path d="M-6 3l2 -2 2 2 2 -2 2 2 2 -2 2 2" stroke="#fff" stroke-width="1.4" fill="none"/></g>
     <g transform="translate(205 22)"><path d="M-11 6v-8a11 11 0 0 1 22 0v8l-4 -3 -3 3 -4 -3 -4 3 -3 -3z" fill="#ff8a3d"/><path d="M-9 -10l-2 -8 7 4zM9 -10l2 -8 -7 4z" fill="#ff8a3d"/><circle cx="-4" cy="-3" r="2.6" fill="#fff"/><circle cx="4" cy="-3" r="2.6" fill="#fff"/><circle cx="-3" cy="-3" r="1.2" fill="#111"/><circle cx="5" cy="-3" r="1.2" fill="#111"/></g>`,
+  // plataformero de costado: bloques, pipa, bandera y doggy corriendo
+  'super-doggy': `
+    <rect width="260" height="130" fill="#5fb8f5"/><rect y="70" width="260" height="60" fill="#8fd0ff"/>
+    <g fill="#ffffff22">${Array.from({ length: 17 }, (_, i) => `<rect x="${i * 16}" width="1" height="130"/>`).join('')}${Array.from({ length: 9 }, (_, i) => `<rect y="${i * 16}" width="260" height="1"/>`).join('')}</g>
+    <g fill="#fff"><rect x="26" y="20" width="30" height="8"/><rect x="32" y="14" width="14" height="8"/><rect x="170" y="30" width="26" height="7"/><rect x="176" y="25" width="12" height="7"/></g>
+    <path d="M10 98 q30 -42 60 0z" fill="#49b85a"/>
+    <rect y="98" width="260" height="32" fill="#c8742c"/><rect y="98" width="260" height="6" fill="#3ea84a"/>
+    <g stroke="#9a5320" stroke-width="1">${Array.from({ length: 17 }, (_, i) => `<path d="M${i * 16} 98v32"/>`).join('')}<path d="M0 114h260"/></g>
+    <g><rect x="104" y="46" width="16" height="16" fill="#d0642c" stroke="#6e2c10"/><rect x="120" y="46" width="16" height="16" fill="#ffc41f" stroke="#6e3a00"/><text x="124" y="59" font-family="system-ui,sans-serif" font-weight="900" font-size="13" fill="#6e3a00">?</text><rect x="136" y="46" width="16" height="16" fill="#d0642c" stroke="#6e2c10"/></g>
+    <g><rect x="196" y="72" width="32" height="26" fill="#2fb04a" stroke="#0f5a22" stroke-width="2"/><rect x="199" y="58" width="26" height="14" fill="#2fb04a" stroke="#0f5a22" stroke-width="2"/></g>
+    <g><rect x="238" y="30" width="3" height="68" fill="#e7eef7"/><path d="M238 33 l-18 6 l18 6z" fill="#ff0068"/><rect x="236" y="26" width="7" height="7" fill="#ffd23f"/></g>
+    <g transform="translate(60 80)"><rect x="2" y="3" width="14" height="6" fill="#b3622c"/><rect x="12" y="-1" width="6" height="7" fill="#b3622c"/><rect x="17" y="1" width="4" height="3" fill="#b3622c"/><rect x="12" y="1" width="3" height="5" fill="#5c2c12"/><rect x="15" y="1" width="2" height="2" fill="#111"/><rect x="2" y="9" width="3" height="6" fill="#b3622c"/><rect x="8" y="9" width="3" height="6" fill="#b3622c"/><rect x="14" y="9" width="3" height="6" fill="#b3622c"/><rect x="11" y="4" width="2" height="5" fill="#ff0068"/></g>
+    <g transform="translate(150 84)"><rect x="0" y="0" width="14" height="14" fill="#ff8a3d"/><rect x="0" y="-4" width="3" height="4" fill="#ff8a3d"/><rect x="11" y="-4" width="3" height="4" fill="#ff8a3d"/><rect x="2" y="4" width="3" height="3" fill="#fff"/><rect x="9" y="4" width="3" height="3" fill="#fff"/><rect x="3" y="5" width="2" height="2" fill="#111"/><rect x="9" y="5" width="2" height="2" fill="#111"/></g>`,
+  // escenario: luces, doggy con sombrero, la banda y las flechas cayendo a la derecha
+  'dog-jackson': `
+    <defs>
+      <linearGradient id="dj-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c0420"/><stop offset=".6" stop-color="#2d0b4a"/><stop offset="1" stop-color="#0a0514"/></linearGradient>
+      <linearGradient id="dj-b1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff3d9a" stop-opacity=".55"/><stop offset="1" stop-color="#ff3d9a" stop-opacity="0"/></linearGradient>
+      <linearGradient id="dj-b2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3dd9ff" stop-opacity=".55"/><stop offset="1" stop-color="#3dd9ff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="260" height="130" fill="url(#dj-bg)"/>
+    <path d="M30 6 L18 96 L60 96Z" fill="url(#dj-b1)"/><path d="M96 6 L74 96 L130 96Z" fill="url(#dj-b2)"/><path d="M150 6 L140 96 L184 96Z" fill="url(#dj-b1)"/>
+    <path d="M0 78 H190 L206 106 H-16Z" fill="#26134a"/><rect x="0" y="77" width="190" height="2" fill="#ff3d9a"/>
+    <g transform="translate(40 52)"><rect x="-14" y="2" width="28" height="22" rx="4" fill="#2a2438"/><ellipse cx="0" cy="-4" rx="10" ry="9" fill="#c9a36a"/><circle cx="-18" cy="26" r="5" fill="#e8365d"/><circle cx="18" cy="26" r="5" fill="#e8365d"/><rect x="-22" y="14" width="2" height="12" fill="#ffd23f"/><ellipse cx="-21" cy="14" rx="9" ry="2" fill="#ffd23f"/></g>
+    <g transform="translate(150 54)"><rect x="-12" y="4" width="24" height="26" rx="4" fill="#2a2438"/><ellipse cx="0" cy="-4" rx="10" ry="9" fill="#2a2a32"/><rect x="-6" y="-7" width="12" height="4" fill="#000"/><rect x="-6" y="12" width="40" height="3" fill="#4a3320" transform="rotate(-24 0 12)"/><ellipse cx="2" cy="22" rx="12" ry="8" fill="#e8365d" transform="rotate(-24 2 22)"/></g>
+    <g transform="translate(95 46)"><ellipse cx="0" cy="40" rx="18" ry="3" fill="#000" opacity=".5"/><path d="M-10 30 L-14 40 M10 30 L14 40" stroke="#17141f" stroke-width="6" stroke-linecap="round"/><ellipse cx="0" cy="14" rx="12" ry="19" fill="#6a4cc4"/><path d="M-12 8 L-30 -6 M12 8 L28 -14" stroke="#4d3a96" stroke-width="5" stroke-linecap="round"/><circle cx="-31" cy="-7" r="4.5" fill="#fff"/><circle cx="29" cy="-15" r="4.5" fill="#fff"/><ellipse cx="0" cy="-12" rx="11" ry="10" fill="#b3622c"/><ellipse cx="0" cy="-7" rx="6" ry="5" fill="#e0a566"/><rect x="-8" y="-17" width="16" height="5" rx="2" fill="#0a0a10"/><ellipse cx="0" cy="-22" rx="15" ry="3.5" fill="#0c0a12"/><rect x="-8" y="-32" width="16" height="11" rx="4" fill="#0c0a12"/><rect x="-8" y="-24" width="16" height="3" fill="#f2efe6"/></g>
+    <rect x="190" y="0" width="70" height="130" fill="#08031488"/><rect x="189" y="0" width="2" height="130" fill="#ff3d9a"/>
+    <g fill="#ff3d9a" stroke="#fff" stroke-width="1.5"><path d="M200 24 l9 -9 l9 9 h-5 v9 h-8 v-9z" transform="rotate(-90 209 24)"/></g>
+    <g stroke="#fff" stroke-width="1.5"><path d="M224 60 l8 -8 l8 8 h-4.5 v8 h-7 v-8z" fill="#3dd9ff" transform="rotate(180 232 60)"/><path d="M244 36 l8 -8 l8 8 h-4.5 v8 h-7 v-8z" fill="#7dff6a" transform="translate(-16 -8)"/><path d="M200 82 l8 -8 l8 8 h-4.5 v8 h-7 v-8z" fill="#ffb02e" transform="rotate(90 208 82)"/></g>
+    <rect x="192" y="104" width="66" height="3" rx="1.5" fill="#fff"/><rect x="192" y="102" width="66" height="7" rx="3" fill="#ff7ad0" opacity=".45"/>
+    <g fill="#030108"><path d="M0 130 V112 q6 -8 14 0 q6 -9 14 0 q6 -8 14 0 q6 -9 14 0 q6 -8 14 0 q6 -9 14 0 q6 -8 14 0 q6 -9 14 0 q6 -8 14 0 q6 -9 14 0 q6 -8 14 0 q6 -9 14 0 q6 -8 14 0 q6 -9 14 0 q6 -8 14 0 q6 -9 14 0 q6 -8 14 0 q6 -9 14 0 V130Z"/><circle cx="30" cy="106" r="7"/><circle cx="92" cy="108" r="7"/><circle cx="160" cy="105" r="7"/><circle cx="220" cy="108" r="7"/><path d="M26 106 l-3 -10 l6 5z M34 106 l3 -10 l-6 5z"/></g>`,
+  // corredor veloz: colinas con cuadros, un rulo, huesos y doggy a toda velocidad
+  'doggy-turbo': `
+    <defs><linearGradient id="dt-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f86e8"/><stop offset=".7" stop-color="#9ad4ff"/><stop offset="1" stop-color="#d6f0ff"/></linearGradient></defs>
+    <rect width="260" height="130" fill="url(#dt-sky)"/>
+    <circle cx="222" cy="24" r="14" fill="#fff6b0"/>
+    <path d="M0 80 Q40 50 90 74 T180 70 T270 78 V130 H0Z" fill="#79b8ec" opacity=".7"/>
+    <path d="M0 96 Q60 70 120 92 T260 88 V130 H0Z" fill="#c0661c"/>
+    <g fill="#9a4a12">${Array.from({ length: 14 }, (_, i) => `<rect x="${i * 20}" y="${100 + (i % 2) * 14}" width="20" height="14"/>`).join('')}</g>
+    <path d="M0 96 Q60 70 120 92 T260 88" fill="none" stroke="#3fbf3a" stroke-width="7"/>
+    <circle cx="170" cy="62" r="34" fill="none" stroke="#7a3a0e" stroke-width="9"/><circle cx="170" cy="62" r="34" fill="none" stroke="#c0661c" stroke-width="6"/><circle cx="170" cy="62" r="30" fill="none" stroke="#3fbf3a" stroke-width="2"/>
+    <g fill="#fffaf0" stroke="#c9b88a"><rect x="198" y="60" width="14" height="5" rx="2"/><rect x="226" y="52" width="14" height="5" rx="2"/><rect x="40" y="64" width="14" height="5" rx="2"/></g>
+    <g stroke="#ffffffaa" stroke-width="3" stroke-linecap="round"><path d="M6 60h40M10 72h30M16 84h26"/></g>
+    <g transform="translate(90 70) rotate(-12)"><circle cx="0" cy="16" r="9" fill="#e8365d" opacity=".9"/><ellipse cx="0" cy="12" rx="18" ry="6.5" fill="#b3622c"/><ellipse cx="17" cy="7" rx="7" ry="6" fill="#b3622c"/><ellipse cx="26" cy="9" rx="6" ry="3.4" fill="#d8955a"/><circle cx="31" cy="8" r="2" fill="#16121c"/><circle cx="19" cy="6" r="1.8" fill="#fff"/><rect x="11" y="1" width="12" height="2.6" fill="#e8365d" transform="rotate(-14 17 3)"/><path d="M-18 11 q-8 -3 -12 5" stroke="#8a4418" stroke-width="3" stroke-linecap="round" fill="none"/></g>`,
   // casa vista desde arriba: cuatro ambientes, muebles y un almohadón con relleno volando
   'hide-seek': `
     <rect width="260" height="130" fill="#05060d"/>

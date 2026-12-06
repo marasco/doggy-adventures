@@ -53,10 +53,13 @@ const hx = SIZE.w / 2, hz = SIZE.h / 2;
 const distRect = (x, z, [x0, z0, x1, z1]) => Math.hypot(x - Math.max(x0, Math.min(x, x1)), z - Math.max(z0, Math.min(z, z1)));
 
 // empuja un círculo fuera de los obstáculos y lo deja dentro del jardín
+// el borde del jardín cuenta como cuatro paredes gruesas (así también frena la cabeza y la cola)
+const EDGE = [[-hx - 8, -hz - 8, hx + 8, -hz], [-hx - 8, hz, hx + 8, hz + 8], [-hx - 8, -hz - 8, -hx, hz + 8], [hx, -hz - 8, hx + 8, hz + 8]];
+const rectCache = new WeakMap();
+const rectsFor = (obs) => { let r = rectCache.get(obs); if (!r || r.n !== obs.length) { r = [...EDGE, ...obs.map(rectOf)]; r.n = obs.length; rectCache.set(obs, r); } return r; };
 export function resolve(obstacles, x, z, r = DOG_R) {
   for (let pass = 0; pass < 3; pass++) {
-    for (const o of obstacles) {
-      const [x0, z0, x1, z1] = rectOf(o);
+    for (const [x0, z0, x1, z1] of rectsFor(obstacles)) {
       const cx = Math.max(x0, Math.min(x, x1));
       const cz = Math.max(z0, Math.min(z, z1));
       const dx = x - cx, dz = z - cz;
@@ -68,7 +71,51 @@ export function resolve(obstacles, x, z, r = DOG_R) {
       } else { x = cx + (dx / d) * r; z = cz + (dz / d) * r; }
     }
   }
-  return [Math.max(-hx + BORDER, Math.min(hx - BORDER, x)), Math.max(-hz + BORDER, Math.min(hz - BORDER, z))];
+  return [Math.max(-hx + 0.1, Math.min(hx - 0.1, x)), Math.max(-hz + 0.1, Math.min(hz - 0.1, z))];
+}
+
+// doggy mide ~3.4 de largo: tres círculos (cabeza, cuerpo y cola) para que el cuerpo no atraviese los obstáculos
+export const BODY = { off: 1.0, r: 0.56 };
+export function resolveDog(obstacles, x, z, yaw) {
+  const dx = Math.cos(yaw), dz = -Math.sin(yaw);
+  for (let pass = 0; pass < 5; pass++) {
+    for (const k of [0, 1, -1]) {
+      const cx = x + dx * BODY.off * k, cz = z + dz * BODY.off * k;
+      const [rx, rz] = resolve(obstacles, cx, cz, k === 0 ? DOG_R : BODY.r);
+      x += rx - cx; z += rz - cz;
+    }
+  }
+  return [x, z];
+}
+
+// cuánto se mete el cuerpo (cabeza, centro o cola) en un obstáculo: 0 si no toca nada
+export function sink(obstacles, x, z, yaw) {
+  const dx = Math.cos(yaw), dz = -Math.sin(yaw);
+  let worst = 0;
+  for (const k of [0, 1, -1]) {
+    const cx = x + dx * BODY.off * k, cz = z + dz * BODY.off * k;
+    const r = k === 0 ? DOG_R : BODY.r;
+    for (const [x0, z0, x1, z1] of rectsFor(obstacles)) worst = Math.max(worst, r - Math.hypot(Math.max(x0 - cx, 0, cx - x1), Math.max(z0 - cz, 0, cz - z1)));
+  }
+  return worst;
+}
+// mueve a doggy de (x,z) a (nx,nz): se desliza por las paredes y, si de todos modos el cuerpo quedaría metido, se queda donde estaba
+export function moveDog(obstacles, x, z, nx, nz, yaw) {
+  for (const [tx, tz] of [[nx, nz], [nx, z], [x, nz]]) {
+    const [rx, rz] = resolveDog(obstacles, tx, tz, yaw);
+    if (sink(obstacles, rx, rz, yaw) < 0.06) return [rx, rz];
+  }
+  return [x, z];
+}
+
+// gira a doggy hacia `target` solo si al girar no mete la cabeza o la cola en un obstáculo
+export function turnDog(obstacles, x, z, yaw, target) {
+  for (const f of [1, 0.5, 0.25]) {
+    const y = yaw + (target - yaw) * f;
+    const [rx, rz] = resolveDog(obstacles, x, z, y);
+    if (Math.hypot(rx - x, rz - z) < 0.03 && sink(obstacles, x, z, y) < 0.06) return y;
+  }
+  return yaw;
 }
 
 function pickKind(rng, theme) {
@@ -104,17 +151,19 @@ function scatter(rng, target, theme) {
 const CELL = 0.5;
 function walkable(obs) {
   const nx = Math.round(SIZE.w / CELL), nz = Math.round(SIZE.h / CELL);
-  const ok = (i, j) => {
+  const rs = rectsFor(obs);
+  const okArr = new Uint8Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = -hx + (i + 0.5) * CELL, z = -hz + (j + 0.5) * CELL;
-    const [rx, rz] = resolve(obs, x, z);
-    return Math.hypot(rx - x, rz - z) < 1e-3;
-  };
+    okArr[j * nx + i] = rs.every(([x0, z0, x1, z1]) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) >= DOG_R - 1e-3) ? 1 : 0;
+  }
+  const ok = (i, j) => !!okArr[j * nx + i];
   const seen = new Uint8Array(nx * nz);
   const si = Math.floor((START.x + hx) / CELL), sj = Math.floor((START.z + hz) / CELL);
   const q = [[si, sj]];
   seen[sj * nx + si] = 1;
   let free = 0;
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (ok(i, j)) free++;
+  for (let k = 0; k < okArr.length; k++) free += okArr[k];
   for (let k = 0; k < q.length; k++) {
     const [i, j] = q[k];
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {

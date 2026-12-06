@@ -1,13 +1,18 @@
 import './style.css';
 import { games, sections } from './games/index.js';
 import { showShop } from './shop.js';
+import { settings } from './shared/settings.js';
 import { store } from './shared/store.js';
 import { createAudio } from './shared/audio.js';
 import { cardArt } from './menu-art.js';
 import { createCurtain } from './shared/curtain.js';
 import { playIntro } from './intro.js';
+import { initI18n } from './i18n/index.js';
+import { mountSettings } from './settings-ui.js';
 
 const app = document.getElementById('app');
+mountSettings(); // la tuerca de configuración, siempre visible
+initI18n(); // traduce todo al idioma elegido (en español no hace nada)
 let running = null;
 
 // Telón entre pantallas: se cierra, se cambia lo de atrás y se abre (menú ↔ juego).
@@ -32,12 +37,10 @@ function transition(swap) {
 // Música y sonidos del menú (y de la tienda). Se crea con el primer gesto del usuario: los navegadores
 // no dejan sonar nada antes. Al entrar a un juego se libera, y el juego pone la suya.
 let menuAudio = null;
-let menuMuted = false;
 let menuSection = sections[0].id; // sección elegida en el menú (se recuerda al volver de un juego)
 function ensureMenuAudio() {
   if (!menuAudio) {
     menuAudio = createAudio('menu');
-    if (menuMuted) menuAudio.toggleMute();
   }
   menuAudio.unlock();
   menuAudio.startMusic();
@@ -54,7 +57,7 @@ function showMenu() {
   app.innerHTML = `
     <main class="menu">
       <div class="menu-sky" aria-hidden="true"><i class="moon"></i><i class="skyline"></i></div>
-      <button class="menu-mute" data-mute title="Sonido" aria-label="Sonido">${menuMuted ? '🔇' : '🔊'}</button>
+      <button class="menu-mute" data-mute title="Sonido" aria-label="Sonido">${settings.muted() ? '🔇' : '🔊'}</button>
       <h1>Doggy Adventures</h1>
       <p class="dim">Elegí un juego</p>
       <nav class="tabs" role="tablist" aria-label="Secciones">
@@ -117,8 +120,7 @@ function showMenu() {
   );
   app.querySelector('[data-mute]').addEventListener('click', (e) => {
     ensureMenuAudio();
-    menuMuted = menuAudio.toggleMute();
-    e.currentTarget.textContent = menuMuted ? '🔇' : '🔊';
+    menuAudio.toggleMute(); // el ícono lo actualiza settings-ui (el sonido es global)
   });
   // Intentar sonar ya: si el navegador lo permite (o si el usuario ya tocó algo antes, por ejemplo al volver
   // de un juego con ESC) arranca sola. Si no, queda esperando el primer toque o tecla.

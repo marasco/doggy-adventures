@@ -18,7 +18,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
 .card:hover, .card:focus-visible { background: #ffffff22; border-color: #ff0068; outline: none; }
 .card span { color: #dce8ff; font-size: 14px; }
 
-.hud { position: absolute; inset: 0; pointer-events: none; padding: 16px; display: flex; flex-direction: column; }
+.hud { position: absolute; inset: 0; pointer-events: none; padding: 56px 16px 16px; /* arriba queda lugar para la tuerca */ display: flex; flex-direction: column; }
 .hud-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-weight: 600; text-shadow: 0 1px 3px #0009, 0 0 8px #0005; }
 .hud-stats { display: flex; gap: 18px; }
 .hud-center { margin: auto; text-align: center; text-shadow: 0 2px 4px #0009, 0 2px 14px #0007; }
@@ -214,9 +214,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
 
 /* ---- juegos en cuadrícula de 2 x 2 ---- */
 .menu { overflow-y: auto; align-content: safe center; }
-.menu .cards[data-cards] { display: grid; grid-template-columns: repeat(2, minmax(0, 330px)); justify-content: center; gap: 14px; min-height: 0; margin-top: 18px; }
+.menu .cards[data-cards] { display: grid; grid-template-columns: repeat(2, minmax(0, 330px)); justify-content: center; gap: 14px; min-height: auto; margin-top: 18px; }
 .menu .cards[data-cards] .card { width: auto; }
-.menu .cards[data-cards] .card-art { height: 96px; }
+.menu .cards[data-cards] .card-art { height: 84px; flex: none; }
+.menu .cards[data-cards] .card { overflow: visible; }
+.menu .cards[data-cards] .card-art { border-radius: 17px 17px 0 0; overflow: hidden; }
+.menu .cards[data-cards] .card-body span { display: block; }
 .menu .cards[data-cards] .card-body { padding: 10px 16px 14px; gap: 4px; }
 .menu .cards[data-cards] .empty { grid-column: 1 / -1; justify-self: center; margin-top: 18px; }
 .menu-foot { display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
@@ -237,3 +240,44 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
 .dpad [data-k='down'] { grid-column: 2; grid-row: 2; }
 .dpad [data-k='right'] { grid-column: 3; grid-row: 2; }
 .menu .cards[data-cards]:has(> .card:only-child) { grid-template-columns: minmax(0, 330px); } /* una sola tarjeta: centrada */
+
+.pixel-canvas { image-rendering: pixelated; image-rendering: crisp-edges; background: #5fb8f5; }
+
+/* ---------- configuración (tuerca arriba a la izquierda, siempre visible) ---------- */
+.cfg { position: fixed; top: 10px; left: 10px; z-index: 300; font-family: inherit; color: #fff; }
+.cfg-btn { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 9px; border-radius: 19px; cursor: pointer;
+  background: #14102ecc; color: #fff; border: 1px solid #ffffff55; font: 700 13px/1 inherit; backdrop-filter: blur(6px); }
+.cfg-btn svg { transition: transform .5s; }
+.cfg-btn:hover svg, .cfg-btn[aria-expanded='true'] svg { transform: rotate(90deg); }
+.cfg-btn:focus-visible, .cfg-row:focus-visible, .cfg-lang:focus-visible, .lever-half:focus-visible { outline: 2px solid #ff0068; outline-offset: 2px; }
+@media (max-width: 560px) { .cfg-btn span { display: none; } .cfg-btn { padding: 0 9px; } }
+.cfg-panel { margin-top: 8px; width: min(320px, calc(100vw - 20px)); max-height: min(70vh, 520px); display: flex; flex-direction: column; gap: 8px; padding: 12px;
+  background: #1a1536f2; border: 1px solid #ffffff40; border-radius: 16px; box-shadow: 0 12px 40px #000a; backdrop-filter: blur(10px); }
+.cfg-panel[hidden] { display: none; }
+.cfg-head { display: flex; align-items: center; gap: 8px; }
+.cfg-head strong { flex: 1; font-size: 16px; }
+.cfg-x { cursor: pointer; width: 32px; height: 32px; border-radius: 10px; border: 1px solid #ffffff40; background: #ffffff14; color: #fff; font-size: 16px; line-height: 1; }
+.cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 0 12px; border-radius: 12px; cursor: pointer;
+  background: #ffffff12; border: 1px solid #ffffff22; color: #fff; font: 600 15px/1 inherit; text-align: left; }
+.cfg-row em { font-style: normal; font-weight: 500; opacity: .8; font-size: 14px; }
+.cfg-sound { cursor: default; }
+.lever { position: relative; width: 92px; height: 40px; border-radius: 20px; background: #000a; border: 1px solid #ffffff55; flex: none; }
+.lever-half { position: absolute; top: 0; bottom: 0; width: 50%; border: 0; background: transparent; cursor: pointer; z-index: 2; }
+.lever-half[data-snd='off'] { left: 0; border-radius: 20px 0 0 20px; }
+.lever-half[data-snd='on'] { right: 0; border-radius: 0 20px 20px 0; }
+.lever-stick { position: absolute; top: 4px; left: 4px; width: 38px; height: 30px; border-radius: 15px; background: #ff5d5d; box-shadow: 0 2px 6px #0008, inset 0 -3px 0 #0003;
+  transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), background .18s; z-index: 1; }
+.lever[data-on='true'] .lever-stick { transform: translateX(44px); background: #3ddc84; }
+.lever-ico { position: absolute; top: 50%; translate: 0 -50%; font-size: 15px; opacity: .55; pointer-events: none; z-index: 0; }
+.lever-ico.off { right: 10px; } .lever-ico.on { left: 10px; }
+.lever[data-on='true'] .lever-ico.off, .lever[data-on='false'] .lever-ico.on { opacity: .55; }
+.lever[data-on='true'] .lever-ico.on, .lever[data-on='false'] .lever-ico.off { opacity: 0; }
+.cfg-search { width: 100%; box-sizing: border-box; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid #ffffff55; background: #0007; color: #fff; font: 500 15px/1 inherit; }
+.cfg-search::placeholder { color: #ffffff99; }
+.cfg-list { overflow-y: auto; display: grid; gap: 4px; min-height: 120px; padding-right: 2px; overscroll-behavior: contain; }
+.cfg-lang { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 10px; cursor: pointer; text-align: left;
+  background: transparent; border: 1px solid transparent; color: #fff; font: inherit; }
+.cfg-lang:hover { background: #ffffff1c; }
+.cfg-lang[aria-current='true'] { background: #ff006833; border-color: #ff0068; }
+.cfg-lang b { font-size: 15px; } .cfg-lang small { font-size: 12px; opacity: .7; text-align: right; }
+.cfg-empty { margin: 14px 4px; opacity: .8; font-size: 14px; }

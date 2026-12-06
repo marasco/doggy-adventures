@@ -14,6 +14,10 @@ yarn test:puzzle                # prueba la lógica del rompecabezas (piezas, ta
 yarn test:house                 # prueba la lógica de la casa (colisiones, escondites alcanzables, mordidas)
 yarn test:parkour               # prueba la lógica del parkour (patrones, huecos, choques y un bot que lo juega)
 yarn test:hide                  # prueba la generación del jardín (siempre distinto, gatos alcanzables y separados)
+yarn test:super                 # prueba Super Doggy (nivel completable, física, enemigos, bloques, bandera y un bot que lo juega)
+yarn test:dance                 # prueba Dog Jackson (partitura, ventanas de acierto, puntaje, un jugador perfecto y uno que falla)
+yarn test:i18n                  # revisa los diccionarios de traducción (10 idiomas completos, marcadores, búsqueda de idiomas)
+yarn test:turbo                 # prueba Doggy Turbo (terreno, física, rulos, pozos, enemigos y un bot que corre 2500 m)
 yarn test:maze                  # prueba la lógica del laberinto de gatos (mapa, gatos que no se atascan, hueso grande, vidas)
 ```
 
@@ -96,11 +100,48 @@ telón vuelve al menú (suma 10 monedas y guarda el mejor tiempo).
 
 ## Juego 8 — Escondidas (sección "Juegos con fin")
 Un jardín de noche. Doggy cuenta hasta 10 (con los ojos cerrados) mientras 5 gatos se esconden; después los busca con visión corta:
-todo está negro salvo un círculo alrededor de doggy. Acercándose a un gato lo encuentra (se enciende una lucecita para no perderlo). El lugar (jardín, granja o pueblo) y el mapa se generan
+todo está negro salvo un círculo alrededor de doggy. Acercándose a un gato lo encuentra (se enciende una lucecita) y desde ese momento el gato lo sigue en fila. El lugar (jardín, granja o pueblo) y el mapa se generan
 distinto en cada partida (setos, árboles, cajas, carpas, fuente...). Al encontrar al quinto hay festejo y el telón vuelve al menú (10 monedas, mejor tiempo).
 
 - `hide.js` — lógica pura: generación del jardín con semilla (obstáculos separados, todo conectado), escondites alcanzables, colisiones, encontrar gatos.
 - `game.js` — escena 3D casi sin luz (una luz que sigue a doggy), obstáculos procedurales, cuenta regresiva, HUD y final.
+
+## Juego 10 — Super Doggy (sección "Juegos con fin")
+Plataformero 2D de costado, en cuadrícula de 16 px y arte de píxeles dibujado con canvas, como los clásicos: un solo nivel largo con pozos, pipas, escaleras, bloques de
+ladrillo y bloques `?`, y una **bandera** al final con castillo. ← → / A D mover · ESPACIO / ↑ saltar (mantené para saltar más alto) · SHIFT correr. Pisá a los gatos
+(los erizos no se pisan), juntá huesos, pegale con la cabeza a los bloques `?` (un par dan una estrella que te hace invencible unos segundos). 3 vidas, tiempo límite,
+puesto de control a mitad de camino. Al llegar al mástil, más alto es más puntaje; el tiempo que sobra se suma. Premio: 10 monedas + los huesos juntados.
+
+- `level.js` — lógica pura: el nivel (se arma con ayudantes), física por casilleros, enemigos, bloques, estrella, bandera, vidas.
+- `sprites.js` — sprites y casilleros en píxeles; `game.js` — render 2D en un canvas chico escalado sin suavizar, HUD, controles y final.
+
+## Juego 11 — Dog Jackson (sección "Juegos con fin")
+Juego de ritmo. Doggy baila en un escenario con luces, pantalla de leds y una banda de perros (batería, guitarra y piano), y el público son siluetas oscuras en la
+platea. A la derecha cae una columna de flechas (← ↓ ↑ →) hacia una **cuerda brillante**: cuando una flecha llega, hay que apretar esa flecha del teclado (o A S W D);
+en celular o tableta se desliza el dedo hacia ese lado (también vale tocar la columna). Perfecto / genial / bien según el momento, con combo y multiplicador (hasta ×4);
+la calificación final (S, A, B, C) da monedas. La canción es **original** (funk-pop sintetizado con Web Audio, 112 BPM, 44 compases): no hay música con derechos de autor.
+
+- `dance.js` — lógica pura: la canción como estructura, la partitura de flechas (siempre la misma), ventanas de acierto, puntaje y calificación.
+- `song.js` — la canción sintetizada paso a paso (batería, bajo, guitarra, piano, melodía), programada sobre el reloj del audio para que las flechas queden sincronizadas.
+- `voice.js` — la **voz de doggy**: cantante sintetizado con formantes (vocales a-e-i-o-u que se deslizan, consonantes, vibrato y ladridos). `vocal.js` — la letra original en español y la melodía cantada, sílaba por sílaba sobre los pasos de la canción; se ve en pantalla tipo karaoke.
+- `stage.js` — dibujo del escenario, doggy, la banda y el público; `game.js` — bucle, entrada (teclado y deslizar), cuerda y flechas, HUD y final.
+
+## Juego 12 — Doggy Turbo (sección "Juegos sin fin")
+Corredor de velocidad al estilo Sonic, pero sin final y con doggy de protagonista. Doggy corre solo por colinas, rulos, resortes y plataformas de impulso, y
+la velocidad sube con la distancia. Se salta (Espacio / ↑, más tiempo apretado = más alto), se rueda con ↓ (derrota gatos y baja más rápido), → acelera y ← frena;
+en celular hay botones. Los huesos son los "anillos": al chocar con un gato o unas púas se pierden (si no tenés ninguno, se termina); los pozos terminan la partida.
+El terreno se genera adelante, siempre igual para una misma semilla.
+
+- `turbo.js` — lógica pura: terreno por piezas (llano, colinas, cresta, pozo, rulo, resorte, impulso, enemigos), física pegada al suelo con inercia y pendientes, rulos, colisiones.
+- `game.js` — dibujo en canvas (cielo con parallax, terreno a cuadros, perro, estela), HUD, teclado y toques, sonidos y reinicio automático.
+
+## Configuración e idiomas
+La **tuerca** de arriba a la izquierda está siempre visible (`src/settings-ui.js`). Abre un panel con **Idioma** (todos los idiomas ISO 639-1, con buscador por nombre en español, inglés o en el propio idioma)
+y **Sonido** (una palanca: lado derecho suena, izquierdo silencia; vale para menú, intro y todos los juegos, y se recuerda). Los ajustes viven en `src/shared/settings.js`.
+
+La traducción (`src/i18n/`) funciona sobre el texto en español: `index.js` recorre el DOM, vigila los cambios y traduce también lo que se dibuja en canvas; `translate.js` busca cada texto en los diccionarios
+(`src/i18n/dict/*.js`, con marcadores `{n}` para números y nombres). Hay traducción hecha a mano para inglés, portugués, francés, italiano, alemán, ruso, japonés, chino, coreano y turco; el resto de los idiomas se ve en inglés.
+Para sumar un texto: agregalo al diccionario y corré `yarn test:i18n`. La letra de la canción de Dog Jackson queda en español.
 
 ## Compartido (`src/shared/`)
 `store.js` (monedas y disfraces), `costumes.js` (catálogo), `audio.js` (efectos y música sintetizados con

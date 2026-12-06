@@ -6,7 +6,7 @@ import { loadBest, saveBest } from '../../shared/record.js';
 import { store } from '../../shared/store.js';
 import { createCurtain } from '../../shared/curtain.js';
 import { setupRenderer, addEnvironment, disposeEnvironment, createSun, canvasTexture } from '../../shared/quality.js';
-import { SPOTS, COVER_SIZE, HALF, ROOMS, WALLS, FURNITURE, START, CFG, createHunt, bite, hotness, isDone, resolve } from './house.js';
+import { SPOTS, COVER_SIZE, HALF, ROOMS, WALLS, FURNITURE, START, CFG, createHunt, bite, hotness, isDone, moveDog, turnDog } from './house.js';
 
 const BEST_KEY = 'doggy-adventures:house:best-time';
 const SPEED = 6.8;
@@ -248,7 +248,7 @@ export function start(container, { exit }) {
     const bedDog = new THREE.Group();
     const ring = new THREE.Mesh(own(new THREE.TorusGeometry(1.0, 0.28, 10, 24)), mat(0xc77d4a)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.28; bedDog.add(ring);
     const pad = new THREE.Mesh(own(new THREE.CylinderGeometry(1.0, 1.0, 0.18, 24)), mat(0xf0d9b5)); pad.position.y = 0.09; bedDog.add(pad);
-    bedDog.position.set(-2.4, 0, 8.0); bedDog.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(bedDog);
+    bedDog.position.set(-3.2, 0, 3.9); bedDog.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(bedDog);
     const bowl = (x, z, c) => { const b = new THREE.Mesh(own(new THREE.CylinderGeometry(0.4, 0.3, 0.2, 14)), mat(c)); b.position.set(x, 0.1, z); b.castShadow = true; scene.add(b); };
     bowl(3.3, -8.3, 0xd94f6b); bowl(4.3, -8.3, 0x3c8fd6);
     const ball = new THREE.Mesh(own(new THREE.SphereGeometry(0.3, 12, 10)), mat(0xe0d23a)); ball.position.set(-12.0, 0.3, -1.6); ball.castShadow = true; scene.add(ball);
@@ -266,7 +266,7 @@ export function start(container, { exit }) {
   {
     dog.root.updateMatrixWorld(true);
     const size = new THREE.Box3().setFromObject(dog.root).getSize(new THREE.Vector3());
-    dog.root.scale.setScalar(3.4 / Math.max(size.x, size.z, 0.01));
+    dog.root.scale.setScalar(2.7 / Math.max(size.x, size.z, 0.01));
   }
   scene.add(dogHolder);
 
@@ -460,12 +460,12 @@ export function start(container, { exit }) {
     const k = 1 - Math.exp(-dt * 14);
     vel.x += ((ix / len) * SPEED - vel.x) * k;
     vel.z += ((iz / len) * SPEED - vel.z) * k;
-    [pos.x, pos.z] = resolve(pos.x + vel.x * dt, pos.z + vel.z * dt);
+    [pos.x, pos.z] = moveDog(pos.x, pos.z, pos.x + vel.x * dt, pos.z + vel.z * dt, yaw);
     const sp = Math.hypot(vel.x, vel.z);
     if (sp > 0.6 && lunge <= 0) {
       let d = Math.atan2(-vel.z, vel.x) - yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      yaw += d * (1 - Math.exp(-dt * 16));
+      yaw = turnDog(pos.x, pos.z, yaw, yaw + d * (1 - Math.exp(-dt * 16)));
     }
     if (state === 'done') yaw += dt * 6;
   }

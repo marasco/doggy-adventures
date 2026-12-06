@@ -33,7 +33,7 @@ export function start(container, { exit }) {
 
   const dog = createDachshund(store.equipped());
   dog.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  dog.root.scale.setScalar(1.7); // visto desde arriba doggy es angosto: se agranda para que se vea bien
+  dog.root.scale.setScalar(2.2); // visto desde arriba doggy es angosto: se agranda para que se vea bien
   scene.add(dog.root);
 
   // ---------- HUD ----------
