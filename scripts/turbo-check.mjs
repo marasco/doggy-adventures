@@ -132,5 +132,30 @@ function run(seed, meters) {
   for (let i = 0; i < 120 && !g.dead; i++) stepRun(g, {}, DT);
   check('con huesos el golpe los desparrama pero no termina la partida', !g.dead && g.rings === 0 && g.scatter.length > 0);
 }
+
+// ---- novedades: combo de gatos, escudo, estrella, imán, ítems ----
+{
+  const mkCats = (n) => { const g = createRun(3); g.w.enemies = []; for (let i = 0; i < n; i++) { const x = 30 + i * 3; g.w.enemies.push({ kind: 'cat', x, y: g.w.H[Math.round(x / CFG.res)], home: x, range: 0, dir: -1, alive: true, t: 0 }); } g.p.x = 24; return g; };
+  const g = mkCats(3); const evs = [];
+  for (let i = 0; i < 600; i++) { stepRun(g, { down: true }, DT); evs.push(...g.events.splice(0)); }
+  check('pisar gatos seguidos arma un combo que regala huesos', g.kills === 3 && g.bestCombo >= 3 && evs.some((e) => e.name === 'combo') && g.rings >= 2 + 3 && !g.dead);
+  const h = createRun(3); h.shield = true; h.w.enemies = [{ kind: 'cat', x: 30, y: h.w.H[120], home: 30, range: 0, dir: -1, alive: true, t: 0 }]; h.p.x = 24;
+  for (let i = 0; i < 300 && !h.dead; i++) stepRun(h, {}, DT);
+  check('el escudo aguanta un golpe sin huesos', !h.dead && !h.shield);
+  const st = createRun(3); st.starT = 5; st.w.enemies = [{ kind: 'cat', x: 30, y: st.w.H[120], home: 30, range: 0, dir: -1, alive: true, t: 0 }]; st.p.x = 24;
+  for (let i = 0; i < 300 && !st.dead; i++) stepRun(st, {}, DT);
+  check('con la estrella doggy derrota gatos sin rodar', !st.dead && st.kills === 1);
+  const m = createRun(3); m.magnetT = 5; m.w.bones = [{ x: 30, y: 3, got: false }]; m.p.x = 26;
+  for (let i = 0; i < 120 && !m.w.bones[0].got; i++) stepRun(m, {}, DT);
+  check('el imán atrae huesos que están lejos', m.w.bones[0].got);
+  const it = createRun(3); it.w.items = [{ kind: 'magnet', x: 28, y: 1.0, got: false }]; it.p.x = 24;
+  for (let i = 0; i < 200; i++) stepRun(it, {}, DT);
+  check('se levantan ítems', it.itemsGot === 1 && it.magnetT > 0);
+  const w = createWorld(7); ensure(w, 3000);
+  const kinds = new Set(w.items.map((i) => i.kind));
+  check(`el mundo reparte ítems de los tres tipos (${w.items.length})`, kinds.size === 3 && w.items.length > 5 && w.items.every((i) => hAt(w, i.x) != null));
+  const w2 = createWorld(7); ensure(w2, 3000);
+  check('los ítems no cambian el terreno de la misma semilla', w2.H.length === w.H.length && w2.items.length === w.items.length);
+}
 console.log(ok ? '\nTODO OK' : '\nHAY FALLAS');
 process.exit(ok ? 0 : 1);

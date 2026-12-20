@@ -5,5 +5,16 @@ import g1 from './games-1.js';
 import g2 from './games-2.js';
 import g3 from './games-3.js';
 import g4 from './games-4.js';
+import g5 from './games-5.js';
+import g6 from './games-6.js';
+import g7 from './games-7.js';
+import x1 from './extra-1.js';
+import x2 from './extra-2.js';
+import x3 from './extra-3.js';
+import x4 from './extra-4.js';
+import x5 from './extra-5.js';
+import x6 from './extra-6.js';
+import x7 from './extra-7.js';
+import x8 from './extra-8.js';
 
-export default [settings, menu, shop, g1, g2, g3, g4];
+export default [settings, menu, shop, g1, g2, g3, g4, g5, g6, g7, x1, x2, x3, x4, x5, x6, x7, x8];

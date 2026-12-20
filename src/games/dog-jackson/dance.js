@@ -7,9 +7,15 @@ export const BAR = STEP * 16;
 export const BARS = 44;
 export const LENGTH = BARS * BAR; // segundos
 export const DIRS = ['left', 'down', 'up', 'right'];
-export const WINDOWS = { perfect: 0.07, great: 0.12, ok: 0.18 };
+export const WINDOWS = { perfect: 0.14, great: 0.22, ok: 0.34 };
 export const POINTS = { perfect: 300, great: 200, ok: 100 };
-export const FALL = 1.7; // segundos que tarda una flecha en caer hasta la cuerda
+export const GOLDEN_EVERY = 13; // 1 de cada 13 flechas es dorada (vale x3 y llena la fiebre)
+export const FEVER_LEN = 8; // segundos que dura la fiebre
+export const FEVER_GAIN = { perfect: 0.08, great: 0.05, ok: 0.025, miss: -0.1 };
+export const PERFECT_RUN = 10; // cada 10 perfectos seguidos hay premio
+export const RUN_BONUS = 500;
+export const FULL_COMBO_BONUS = 2000;
+export const FALL = 2.6; // segundos que tarda una flecha en caer hasta la cuerda
 
 // compases: 0-1 cuenta, 2-5 intro, 6-13 estrofa, 14-21 estribillo, 22-29 estrofa 2, 30-33 puente, 34-41 final, 42-43 cierre
 export const SECTIONS = [
@@ -24,14 +30,15 @@ export const SECTIONS = [
 ];
 export const sectionAt = (bar) => SECTIONS.find((s) => bar >= s.from && bar < s.to) || SECTIONS[SECTIONS.length - 1];
 
+// patrones por compás (posiciones en semicorcheas). Pensados para que se pueda seguir el ritmo sin apuro: sobre todo negras y alguna corchea.
 const PATTERNS = {
-  intro: [[0, 8], [0, 4, 8, 12], [0, 8], [0, 4, 8, 12]],
-  estrofa: [[0, 4, 8, 12], [0, 4, 8, 11, 12], [0, 6, 10, 12], [0, 3, 6, 8, 12], [2, 4, 8, 12], [0, 4, 6, 8, 12]],
-  estribillo: [[0, 4, 6, 8, 12, 14], [0, 2, 4, 8, 10, 12], [0, 4, 8, 10, 12, 14], [0, 3, 4, 8, 11, 12]],
-  estrofa2: [[0, 4, 8, 12], [0, 3, 6, 8, 12], [0, 4, 8, 10, 12], [0, 6, 8, 12, 14], [2, 4, 8, 12], [0, 4, 6, 8, 12]],
-  puente: [[0, 8], [0, 4, 8, 12], [0, 4, 8, 10, 12, 14], [0, 2, 4, 6, 8, 10, 12, 13, 14, 15]],
-  final: [[0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 3, 4, 6, 8, 10, 11, 12, 14], [0, 2, 4, 6, 8, 10, 12, 13, 14], [0, 3, 4, 6, 8, 11, 12, 14]],
-  cierre: [[0, 4, 8, 12], [0]],
+  intro: [[0, 8], [0, 8], [0, 8], [0, 4, 8, 12]],
+  estrofa: [[0, 8], [0, 4, 8, 12], [0, 8], [0, 8, 12], [0, 4, 8], [0, 8]],
+  estribillo: [[0, 4, 8, 12], [0, 8], [0, 4, 8, 12], [0, 8, 12]],
+  estrofa2: [[0, 8], [0, 4, 8, 12], [0, 8], [0, 8, 12], [0, 4, 8], [0, 8]],
+  puente: [[0, 8], [0, 8], [0, 4, 8, 12], [0, 8, 12]],
+  final: [[0, 4, 8, 12], [0, 8, 12], [0, 4, 8, 12], [0, 8]],
+  cierre: [[0, 8], [0]],
 };
 
 export function mulberry32(a) {
@@ -55,10 +62,10 @@ export function buildChart(seed = 1983) {
       let d = Math.floor(rng() * 4);
       if (d === last) { run++; if (run >= 2) d = (d + 1 + Math.floor(rng() * 3)) % 4; } else run = 0;
       last = d;
-      notes.push({ t: (bar * 16 + s) * STEP, dir: d, state: 'wait', judge: null });
+      notes.push({ t: (bar * 16 + s) * STEP, dir: d, state: 'wait', judge: null, golden: false });
     }
   }
-  notes.forEach((n, i) => (n.id = i));
+  notes.forEach((n, i) => { n.id = i; n.golden = i % GOLDEN_EVERY === GOLDEN_EVERY - 1; }); // el azar de las flechas no cambia: las doradas salen del orden
   return notes;
 }
 
@@ -67,6 +74,7 @@ export function createDance(notes = buildChart()) {
     notes,
     time: -4, score: 0, combo: 0, maxCombo: 0,
     counts: { perfect: 0, great: 0, ok: 0, miss: 0 },
+    fever: { meter: 0, active: false, until: 0, count: 0 }, perfectRun: 0, bonus: 0, runs: 0,
     last: null, // { judge, dir, t }
     done: false,
     events: [],
@@ -77,16 +85,35 @@ const mult = (combo) => Math.min(4, 1 + Math.floor(combo / 10));
 
 function register(g, judge, note, at) {
   g.counts[judge]++;
-  if (judge === 'miss') g.combo = 0;
+  const f = g.fever;
+  if (judge === 'miss') { g.combo = 0; g.perfectRun = 0; }
   else {
     g.combo++;
     g.maxCombo = Math.max(g.maxCombo, g.combo);
-    g.score += POINTS[judge] * mult(g.combo);
+    g.score += POINTS[judge] * mult(g.combo) * (f.active ? 2 : 1) * (note.golden ? 3 : 1);
+    if (judge === 'perfect') {
+      g.perfectRun++;
+      if (g.perfectRun % PERFECT_RUN === 0) { g.score += RUN_BONUS; g.bonus += RUN_BONUS; g.runs++; g.events.push({ name: 'run', n: g.perfectRun }); }
+    } else g.perfectRun = 0;
+  }
+  if (!f.active) {
+    const before = f.meter;
+    f.meter = Math.max(0, Math.min(1, f.meter + FEVER_GAIN[judge] + (note.golden && judge !== 'miss' ? 0.1 : 0)));
+    if (before < 1 && f.meter >= 1) g.events.push({ name: 'feverReady' });
   }
   note.state = judge === 'miss' ? 'missed' : 'hit';
   note.judge = judge;
   g.last = { judge, dir: note.dir, t: at };
   g.events.push({ name: judge, dir: note.dir, id: note.id });
+}
+
+// activa la fiebre (si la barra está llena): durante FEVER_LEN segundos todo vale el doble
+export function activateFever(g, at = g.time) {
+  const f = g.fever;
+  if (g.done || f.active || f.meter < 1) return false;
+  f.active = true; f.until = at + FEVER_LEN; f.count++;
+  g.events.push({ name: 'fever' });
+  return true;
 }
 
 // el jugador toca una dirección en el tiempo `at` de la canción
@@ -109,6 +136,11 @@ export function press(g, dir, at = g.time) {
 // avanza el reloj: las flechas que pasaron la cuerda sin tocarse son fallos
 export function update(g, time) {
   g.time = time;
+  const f = g.fever;
+  if (f.active) {
+    f.meter = Math.max(0, (f.until - time) / FEVER_LEN);
+    if (time >= f.until) { f.active = false; f.meter = 0; g.events.push({ name: 'feverEnd' }); }
+  }
   for (const n of g.notes) {
     if (n.state === 'wait' && time - n.t > WINDOWS.ok) register(g, 'miss', n, time);
     if (n.t > time) break;
@@ -119,8 +151,9 @@ export function update(g, time) {
 export function summary(g) {
   const c = g.counts;
   const total = g.notes.length;
-  const acc = total ? (c.perfect + c.great * 0.7 + c.ok * 0.4) / total : 0;
-  const rating = acc >= 0.92 ? 'S' : acc >= 0.78 ? 'A' : acc >= 0.55 ? 'B' : 'C';
+  const acc = total ? (c.perfect + c.great * 0.8 + c.ok * 0.55) / total : 0;
+  const rating = acc >= 0.8 ? 'S' : acc >= 0.55 ? 'A' : acc >= 0.3 ? 'B' : 'C';
   const coins = { S: 15, A: 10, B: 6, C: 3 }[rating];
-  return { acc, rating, coins, total };
+  const fullCombo = total > 0 && c.miss === 0 && c.perfect + c.great + c.ok === total;
+  return { acc, rating, coins: coins + (fullCombo ? 5 : 0), total, fullCombo };
 }

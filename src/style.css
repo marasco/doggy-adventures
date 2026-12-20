@@ -18,7 +18,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
 .card:hover, .card:focus-visible { background: #ffffff22; border-color: #ff0068; outline: none; }
 .card span { color: #dce8ff; font-size: 14px; }
 
-.hud { position: absolute; inset: 0; pointer-events: none; padding: 56px 16px 16px; /* arriba queda lugar para la tuerca */ display: flex; flex-direction: column; }
+.hud { position: absolute; inset: 0; pointer-events: none; padding: 74px 16px 16px; /* arriba queda lugar para la tuerca */ display: flex; flex-direction: column; }
 .hud-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-weight: 600; text-shadow: 0 1px 3px #0009, 0 0 8px #0005; }
 .hud-stats { display: flex; gap: 18px; }
 .hud-center { margin: auto; text-align: center; text-shadow: 0 2px 4px #0009, 0 2px 14px #0007; }
@@ -65,7 +65,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
 .shop-btn:hover, .shop-btn:focus-visible { background: #0b1e3d99; border-color: #ff0068; outline: none; }
 
 .shop { height: 100%; overflow-y: auto; padding: 16px clamp(16px, 4vw, 48px) 32px; touch-action: pan-y; }
-.shop-head { margin-top: 44px; /* lugar para la tuerca */ display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.shop-head { margin-top: 62px; /* lugar para la tuerca */ display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .shop-head h1 { margin: 0; font-size: clamp(30px, 5vw, 48px); text-shadow: 0 2px 10px #0007; }
 .shop-head .coins { margin: 0; }
 .back, .shop-card button { font: inherit; color: #fff; cursor: pointer; border-radius: 10px; border: 1px solid #ffffff60; background: #0b1e3d66; padding: 8px 14px; }
@@ -245,12 +245,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
 
 /* ---------- configuración (tuerca arriba a la izquierda, siempre visible) ---------- */
 .cfg { position: fixed; top: 10px; left: 10px; z-index: 300; font-family: inherit; color: #fff; }
-.cfg-btn { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 9px; border-radius: 19px; cursor: pointer;
+.cfg-btn { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; padding: 0; border-radius: 50%; cursor: pointer;
   background: #14102ecc; color: #fff; border: 1px solid #ffffff55; font: 700 13px/1 inherit; backdrop-filter: blur(6px); }
 .cfg-btn svg { transition: transform .5s; }
 .cfg-btn:hover svg, .cfg-btn[aria-expanded='true'] svg { transform: rotate(90deg); }
 .cfg-btn:focus-visible, .cfg-row:focus-visible, .cfg-lang:focus-visible, .lever-half:focus-visible { outline: 2px solid #ff0068; outline-offset: 2px; }
-@media (max-width: 560px) { .cfg-btn span { display: none; } .cfg-btn { padding: 0 9px; } }
+@media (max-width: 560px) { .cfg-btn { width: 48px; height: 48px; } .cfg-btn svg { width: 28px; height: 28px; } }
 .cfg-panel { margin-top: 8px; width: min(320px, calc(100vw - 20px)); max-height: min(70vh, 520px); display: flex; flex-direction: column; gap: 8px; padding: 12px;
   background: #1a1536f2; border: 1px solid #ffffff40; border-radius: 16px; box-shadow: 0 12px 40px #000a; backdrop-filter: blur(10px); }
 .cfg-panel[hidden] { display: none; }
@@ -283,3 +283,80 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f7; }
 .cfg-empty { margin: 14px 4px; opacity: .8; font-size: 14px; }
 
 .shop-sub { max-width: 1100px; margin: 22px auto 10px; font-size: clamp(20px, 3vw, 28px); text-shadow: 0 2px 8px #0007; }
+
+/* Penales */
+.pen-board { display: flex; align-items: center; gap: 12px; margin: 0 auto; padding: 6px 12px; border-radius: 14px; background: #0b1230cc; border: 1px solid #ffffff22; font-size: 15px; }
+.pen-team { display: flex; align-items: center; gap: 8px; }
+.pen-team i { font-style: normal; font-size: 26px; font-weight: 800; min-width: 1ch; text-align: center; }
+.pen-dots { display: flex; gap: 4px; }
+.pen-dots u { width: 13px; height: 13px; border-radius: 50%; background: #ffffff30; border: 2px solid #ffffff66; box-sizing: border-box; }
+.pen-dots u.g { background: #3fdc5a; border-color: #b9ffc6; }
+.pen-dots u.x { background: #ff4d4d; border-color: #ffc0c0; }
+.pen-dots u.now { border-color: #ffd23f; animation: pen-pulse .8s infinite alternate; }
+@keyframes pen-pulse { to { transform: scale(1.3); } }
+.pen-round { font-size: 13px; color: #ffd23f; font-weight: 800; text-transform: uppercase; }
+.pen-round:empty { display: none; }
+.pen-call { font-size: clamp(20px, 3.6vw, 30px) !important; font-weight: 800; margin-top: 34vh !important; animation: pen-pulse 0.7s infinite alternate; }
+.pen-good { color: #7dff6a; }
+.pen-bad { color: #ff7a7a; }
+@media (max-width: 560px) { .pen-board { gap: 6px; padding: 5px 8px; font-size: 12px; } .pen-dots u { width: 10px; height: 10px; } }
+
+/* Botón Salir: arriba al centro en juegos y tienda (debajo del telón, que va en z-index 100) */
+.exit-btn { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 60; cursor: pointer; font: inherit; font-weight: 900; font-size: 22px;
+  letter-spacing: .06em; text-transform: uppercase; color: #fff; background: #1a0a2e; border: 4px solid #ffd23f; border-radius: 999px; padding: 10px 38px;
+  box-shadow: 0 0 0 3px #ff0068, 0 0 22px #ff0068aa, 0 4px 14px #000a; text-shadow: 0 2px 0 #000a; transition: transform .12s, background .12s; }
+.exit-btn:hover, .exit-btn:focus-visible { background: #ff0068; outline: none; transform: translateX(-50%) scale(1.07); }
+.exit-btn:active { transform: translateX(-50%) scale(.97); }
+.exit-btn[hidden] { display: none; }
+
+/* Fútbol */
+.fut-board { display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-radius: 14px; background: #0b1230cc; border: 1px solid #ffffff22; font-size: 18px; }
+.fut-board i { font-style: normal; font-size: 28px; font-weight: 800; min-width: 1ch; text-align: center; }
+.fut-clock { font-size: 14px; color: #ffd23f; font-weight: 800; min-width: 5.5ch; text-align: center; }
+.fut-banner { position: absolute; left: 0; right: 0; top: 78px; text-align: center; font-weight: 800; font-size: clamp(14px, 2.2vw, 20px); text-shadow: 0 2px 6px #000b; pointer-events: none; color: #fff; }
+.fut-banner.big { top: 24%; font-size: clamp(28px, 6vw, 56px); color: #ffd23f; text-shadow: 0 3px 0 #000a, 0 0 24px #000a; animation: pen-pulse .6s infinite alternate; }
+.fut-banner:empty { display: none; }
+.fut-picks { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+.fut-picks button { font: inherit; font-weight: 800; font-size: 18px; color: #fff; background: #0b1230dd; border: 3px solid #ffd23f; border-radius: 14px; padding: 12px 18px; cursor: pointer; pointer-events: auto; }
+.fut-picks button:hover { background: #ff0068; }
+.fut-picks kbd { display: inline-block; margin-right: 8px; padding: 0 7px; border-radius: 6px; background: #ffffff25; font-family: inherit; font-size: 14px; }
+.fut-touch { gap: 8px; }
+.fut-pad { display: flex; align-items: center; }
+.fut-pad > div { display: flex; flex-direction: column; }
+.fut-pad > div button { margin: 0 0 6px 0; }
+.fut-acts { display: flex; flex-direction: column; gap: 8px; }
+.fut-acts .jump { height: 64px; }
+.fut-pick { background: #0b1230e6; border: 2px solid #ffffff33; border-radius: 18px; padding: 14px 22px; max-width: min(760px, 92vw); margin: 0 auto; }
+.fut-pick h1 { margin: 0 0 4px; }
+
+/* fútbol 3D: radar y panel de decisión */
+.fut-radar { position: absolute; right: 12px; top: 64px; width: 190px; height: 116px; border-radius: 10px; border: 2px solid #ffffff55; box-shadow: 0 4px 14px #0008; pointer-events: none; }
+.fut-decide { position: absolute; left: 50%; bottom: 54px; transform: translateX(-50%); width: min(520px, 92vw); text-align: center; padding: 10px 16px 12px; border-radius: 16px; background: #0b1230dd; border: 3px solid #7dff6a; box-shadow: 0 6px 24px #000a; pointer-events: none; }
+.fut-decide[hidden] { display: none; }
+.fut-dnum { position: absolute; left: -14px; top: -22px; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; font-weight: 900; color: #0b1230; background: #ffd23f; border: 3px solid #fff; box-shadow: 0 3px 10px #0008; }
+.fut-dbar { height: 8px; border-radius: 6px; background: #ffffff26; overflow: hidden; margin: 2px 0 8px 36px; }
+.fut-dbar i { display: block; height: 100%; background: linear-gradient(90deg, #ff4d6d, #ffd23f, #7dff6a); width: 100%; }
+.fut-dtext { font-size: clamp(18px, 3.4vw, 26px); font-weight: 900; color: #fff; text-shadow: 0 2px 0 #000a; }
+.fut-dtext span { color: #7dff6a; } .fut-dtext i { font-style: normal; color: #ffd23f; }
+.fut-dkeys { margin-top: 4px; font-size: 13px; color: #ffffffbb; }
+@media (pointer: coarse) { .fut-decide { bottom: 130px; } .fut-radar { top: 56px; width: 150px; height: 92px; } }
+/* fútbol: botones táctiles según lo que estés haciendo */
+.fut-acts [data-m] { display: none; }
+.hud[data-mode="decide"] .fut-acts [data-m="decide"], .hud[data-mode="attack"] .fut-acts [data-m="attack"], .hud[data-mode="defend"] .fut-acts [data-m="defend"] { display: block; }
+.hud[data-mode="decide"] .fut-pad > div { display: none; }
+.hud[data-mode="none"] .fut-touch { visibility: hidden; }
+.fut-acts .jump { min-width: 120px; }
+@media (max-width: 1000px) { .fut-banner:not(.big) { top: 66px; left: 225px; right: 170px; font-size: 13px; } }
+.fut-vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 58%, #000a 100%); }
+
+/* flappy dog */
+.flap-score { position: absolute; left: 0; right: 0; top: 70px; text-align: center; font-size: clamp(52px, 9vw, 92px); font-weight: 900; color: #fff; -webkit-text-stroke: 3px #1a1033; paint-order: stroke fill; text-shadow: 0 4px 0 #1a103388; pointer-events: none; }
+.flap-medal { font-size: 64px !important; margin: 0 !important; }
+.flap-panel { background: #0b1230cc; border: 2px solid #ffffff33; border-radius: 18px; padding: 12px 22px; max-width: min(720px, 92vw); margin: 0 auto; }
+
+/* lluvia de hamburguesas */
+.burger-score { position: absolute; left: 0; right: 0; top: 64px; text-align: center; font-size: clamp(46px, 8vw, 80px); font-weight: 900; color: #fff; -webkit-text-stroke: 3px #1a1033; paint-order: stroke fill; text-shadow: 0 4px 0 #1a103388; pointer-events: none; line-height: 1; }
+.burger-lives { position: absolute; left: 0; right: 0; top: calc(64px + clamp(46px, 8vw, 80px) + 6px); display: flex; justify-content: center; gap: 6px; pointer-events: none; }
+.burger-lives .bl { font-size: clamp(22px, 3.4vw, 30px); filter: drop-shadow(0 2px 0 #0005); transition: transform 0.2s, opacity 0.2s, filter 0.2s; }
+.burger-lives .bl.off { filter: grayscale(1) brightness(0.55) drop-shadow(0 2px 0 #0005); opacity: 0.55; transform: scale(0.8) rotate(-12deg); }
+.burger-panel { transform: translateY(-17vh); }

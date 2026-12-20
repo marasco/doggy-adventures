@@ -202,6 +202,70 @@ const TRACKS = {
     padVol: 0.035,
     perc: 0.09,
   },
+  // penales: tribuna alegre, marcha en do mayor
+  penales: {
+    tempo: 0.19,
+    gain: 0.16,
+    bass: [131, 0, 131, 0, 196, 0, 196, 0, 175, 0, 175, 0, 196, 0, 147, 0],
+    bassType: 'triangle',
+    bassVol: 0.4,
+    bassLen: 1.2,
+    mel: [523, 0, 523, 659, 784, 0, 659, 0, 698, 0, 698, 880, 784, 0, 659, 0, 523, 0, 587, 659, 698, 0, 587, 0, 659, 0, 587, 523, 587, 0, 0, 0],
+    melType: 'square',
+    melVol: 0.08,
+    melLen: 0.7,
+    pad: [[262, 330, 392], [349, 440, 523], [262, 330, 392], [392, 494, 587]],
+    padVol: 0.04,
+    perc: 0.08,
+  },
+  // fútbol: marcha de cancha, rápida y alegre (sol mayor)
+  futbol: {
+    tempo: 0.17,
+    gain: 0.15,
+    bass: [98, 0, 98, 0, 147, 0, 147, 0, 131, 0, 131, 0, 147, 0, 123, 0],
+    bassType: 'triangle',
+    bassVol: 0.4,
+    bassLen: 1.1,
+    mel: [784, 0, 784, 988, 1175, 0, 988, 0, 1047, 0, 1047, 1319, 1175, 0, 988, 0, 784, 0, 880, 988, 1047, 0, 880, 0, 988, 0, 880, 784, 880, 0, 0, 0],
+    melType: 'square',
+    melVol: 0.07,
+    melLen: 0.7,
+    pad: [[196, 247, 294], [262, 330, 392], [196, 247, 294], [294, 370, 440]],
+    padVol: 0.04,
+    perc: 0.08,
+  },
+  // flappy dog: saltarín y alegre, do mayor (do – fa – sol – la menor)
+  flappy: {
+    tempo: 0.2,
+    gain: 0.17,
+    bass: [131, 0, 131, 0, 175, 0, 175, 0, 196, 0, 196, 0, 110, 0, 165, 0],
+    bassType: 'triangle',
+    bassVol: 0.4,
+    bassLen: 1.2,
+    mel: [784, 988, 1047, 988, 784, 0, 659, 0, 698, 880, 1047, 880, 698, 0, 587, 0, 784, 988, 1175, 988, 784, 0, 659, 784, 880, 1047, 880, 659, 784, 0, 0, 0],
+    melType: 'square',
+    melVol: 0.06,
+    melLen: 0.8,
+    pad: [[262, 330, 392], [175, 220, 262], [196, 247, 294], [220, 262, 330]],
+    padVol: 0.04,
+    perc: 0.05,
+  },
+  // lluvia de hamburguesas: festivo y saltarín, fa mayor (fa – re menor – sib – do)
+  burger: {
+    tempo: 0.19,
+    gain: 0.17,
+    bass: [175, 0, 175, 0, 147, 0, 147, 0, 117, 0, 117, 0, 131, 0, 165, 0],
+    bassType: 'triangle',
+    bassVol: 0.42,
+    bassLen: 1.1,
+    mel: [698, 880, 1047, 880, 698, 0, 784, 0, 587, 698, 880, 698, 587, 0, 659, 0, 698, 932, 1175, 932, 698, 0, 784, 880, 1047, 880, 784, 659, 698, 0, 0, 0],
+    melType: 'square',
+    melVol: 0.055,
+    melLen: 0.75,
+    pad: [[175, 220, 262], [147, 175, 220], [233, 294, 349], [131, 165, 196]],
+    padVol: 0.04,
+    perc: 0.06,
+  },
   // menú: amable y con un poco de ritmo (do – la menor – fa – sol)
   menu: {
     tempo: 0.32,
@@ -388,6 +452,12 @@ export function createAudio(track = 'city') {
     },
     hover: () => tone({ type: 'triangle', from: 520, to: 620, dur: 0.06, vol: 0.12 }),
     jump: () => tone({ type: 'square', from: 280, to: 640, dur: 0.16, vol: 0.2 }),
+    flap: () => { tone({ type: 'square', from: 360, to: 760, dur: 0.1, vol: 0.14 }); noise({ dur: 0.07, vol: 0.12, freq: 1800 }); },
+    munch: () => { noise({ dur: 0.06, vol: 0.3, freq: 900 }); tone({ type: 'square', from: 420, to: 260, dur: 0.07, vol: 0.14 }); tone({ type: 'square', from: 640, dur: 0.1, vol: 0.12, delay: 0.06 }); },
+    golden: () => [784, 988, 1319, 1568].forEach((f, i) => tone({ type: 'square', from: f, dur: 0.12, vol: 0.15, delay: i * 0.06 })),
+    splat: () => { noise({ dur: 0.1, vol: 0.4, freq: 500 }); tone({ type: 'sine', from: 220, to: 90, dur: 0.14, vol: 0.28 }); },
+    fuse: () => noise({ dur: 0.05, vol: 0.05, freq: 5000 }),
+    point: () => { tone({ type: 'square', from: 880, dur: 0.07, vol: 0.14 }); tone({ type: 'square', from: 1320, dur: 0.12, vol: 0.14, delay: 0.07 }); },
     land: () => {
       noise({ dur: 0.09, vol: 0.5, freq: 500 });
       tone({ type: 'sine', from: 140, to: 70, dur: 0.1, vol: 0.4 });
@@ -440,6 +510,20 @@ export function createAudio(track = 'city') {
       noise({ dur: 0.5, vol: 0.6, freq: 1800 });
       noise({ dur: 0.3, vol: 0.4, freq: 5000, delay: 0.05 });
       [392, 523, 659, 784].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.12, vol: 0.2, delay: 0.1 + i * 0.07 }));
+    },
+    // fútbol: silbato, patada y grito de gol
+    whistle: () => {
+      tone({ type: 'sine', from: 2900, to: 3100, dur: 0.16, vol: 0.16 });
+      tone({ type: 'sine', from: 3100, to: 2850, dur: 0.22, vol: 0.16, delay: 0.17 });
+    },
+    kick: () => {
+      noise({ dur: 0.06, vol: 0.55, freq: 900 });
+      tone({ type: 'sine', from: 190, to: 95, dur: 0.09, vol: 0.4 });
+    },
+    cheer: () => {
+      noise({ dur: 0.9, vol: 0.28, freq: 2600 });
+      [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ type: 'square', from: f, dur: 0.14, vol: 0.14, delay: i * 0.09 }));
+      bark(0.3); bark(0.55, 1.2);
     },
     record: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ type: 'square', from: f, dur: 0.18, vol: 0.2, delay: 0.9 + i * 0.1 })),
     gameover: () => [392, 330, 262, 196].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.3, vol: 0.4, delay: i * 0.25 })),

@@ -1,4 +1,4 @@
-import { createLavaLevel, createLava, stepLava, burned, CFG } from '../src/games/lava-rush/lava.js';
+import { createLavaLevel, createLava, stepLava, burned, CFG, FX, pickupFor, createCombo, comboHit, comboAlive, applyPickup } from '../src/games/lava-rush/lava.js';
 import { createDog, stepDog, CFG as PHYS } from '../src/games/dachshund-jump/physics.js';
 
 const DT = 1 / 120;
@@ -59,4 +59,20 @@ for (const j of [0.15, 0.3]) {
 const first = play(5, { jitter: 0, maxSeconds: 15 });
 check('el bot perfecto sobrevive los primeros 15 s', !first.died);
 console.log(`       lava: ${CFG.lavaSpeedMin}→${CFG.lavaSpeedMax} m/s`);
+
+// 3) novedades: ítems, racha, hielo, agua
+let n = 0;
+const kinds = new Set();
+for (let i = 0; i < 2000; i++) { const k = pickupFor(42, i); if (k) { n++; kinds.add(k); } }
+check(`ítems: ~22 % de los edificios, de los 3 tipos (${n}/2000)`, n > 300 && n < 600 && kinds.size === 3);
+check('ítems deterministas y ninguno en los 2 primeros edificios', pickupFor(9, 5) === pickupFor(9, 5) && !pickupFor(9, 0) && !pickupFor(9, 1));
+const c = createCombo();
+const m1 = comboHit(c, 1), m2 = comboHit(c, 3), m3 = comboHit(c, 5);
+check(`racha: x${m1} x${m2} x${m3} y se corta pasada la ventana`, m1 === 1 && m2 === 1 && m3 === 2 && !comboAlive(c, 5 + FX.comboWindow + 0.1) && comboHit(c, 20) === 1);
+const lv = createLava(); const fxs = { ice: 0 };
+const y0 = lv.y;
+check('agua baja la lava, hueso da monedas, hielo activa el freno', applyPickup('water', lv, fxs) === 0 && lv.y === y0 - FX.waterDrop && applyPickup('bone', lv, fxs) === FX.boneCoins && applyPickup('ice', lv, fxs) === 0 && fxs.ice === FX.iceTime);
+const la = createLava(), lb = createLava();
+stepLava(la, 7, 5, 1); stepLava(lb, 7, 5, 1, FX.iceMult);
+check('con hielo la lava sube más lento', lb.y - CFG.lavaStart < (la.y - CFG.lavaStart) * 0.3);
 process.exit(ok ? 0 : 1);

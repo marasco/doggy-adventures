@@ -20,6 +20,12 @@
     "test:super": "node scripts/super-check.mjs",
     "test:dance": "node scripts/dance-check.mjs",
     "test:turbo": "node scripts/turbo-check.mjs",
+    "test:penales": "node scripts/penales-check.mjs",
+    "test:futbol": "node scripts/futbol-check.mjs",
+    "test:flappy": "node scripts/flappy-check.mjs",
+    "test:burger": "node scripts/burger-check.mjs",
+    "test:dachshund": "node scripts/dachshund-check.mjs",
+    "test:rope": "node scripts/rope-check.mjs",
     "test:i18n": "node scripts/i18n-check.mjs"
   },
   "dependencies": {

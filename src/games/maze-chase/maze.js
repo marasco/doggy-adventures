@@ -36,16 +36,25 @@ export const opposite = (d) => (d + 2) % 4;
 
 export const CFG = {
   dogSpeed: 6.4, // casillas por segundo
-  catSpeed: 5.5,
+  catSpeed: 4.4,
   scaredSpeed: 3.4,
   eatenSpeed: 12,
   leaveSpeed: 4,
-  scaredTime: 7,
-  lives: 3,
+  scaredTime: 10,
+  lives: 5,
   catchDist: 0.6,
-  release: [0, 2.5, 6, 10], // cuándo sale cada gato de la casa (segundos)
+  release: [0, 5, 11, 18], // cuándo sale cada gato de la casa (segundos)
+  comboWindow: 1.3, // segundos máximos entre huesitos para mantener la racha
+  comboStep: 12, // cada tantos huesitos seguidos sube el multiplicador (hasta x4)
+  itemAt: [0.3, 0.65], // cuándo aparece cada bonus (fracción de huesitos comidos)
+  itemTime: 11, // segundos que dura un bonus en el laberinto
+  fruitPoints: 300,
+  shoePoints: 100,
+  turboTime: 6,
+  turboMult: 1.35,
+  lifeBonus: 500, // puntos por cada vida que queda al limpiar el laberinto
   revive: 1.2, // un gato comido espera esto en la casa antes de volver a salir
-  schedule: [['scatter', 5], ['chase', 18], ['scatter', 4], ['chase', 22], ['scatter', 3], ['chase', Infinity]],
+  schedule: [['scatter', 8], ['chase', 14], ['scatter', 8], ['chase', 16], ['scatter', 7], ['chase', Infinity]],
 };
 
 export const DOOR = (() => {
@@ -56,8 +65,11 @@ export const DOG_START = (() => {
   for (let y = 0; y < ROWS; y++) { const x = MAP[y].indexOf('P'); if (x >= 0) return { x, y }; }
   return null;
 })();
+export const comboMult = (n) => Math.min(4, 1 + Math.floor(n / CFG.comboStep));
+export const lifeBonus = (g) => Math.max(0, g.lives) * CFG.lifeBonus;
 const HOME = { x: DOOR.x, y: DOOR.y + 1 }; // centro de la casa
 const OUT = { x: DOOR.x, y: DOOR.y - 1 }; // justo afuera de la puerta
+export const ITEM_POS = { x: DOOR.x, y: DOOR.y + 3 }; // abajo de la casa de los gatos
 const CORNERS = [
   { x: COLS - 2, y: 1 },
   { x: 1, y: 1 },
@@ -113,6 +125,7 @@ export function createGame(seed = 1) {
   const g = {
     rng, pellets, left, total: left, score: 0, lives: CFG.lives, clock: 0, modeIdx: 0, modeT: 0, mode: 'scatter',
     scared: 0, chain: 0, dead: false, over: false, won: false, harmless: false, eaten: 0,
+    comboN: 0, comboT: 0, comboMult: 1, bestMult: 1, turbo: 0, item: null, spawned: 0, itemsTaken: 0,
     dog: null, cats: [], events: [],
   };
   resetPositions(g);
@@ -138,6 +151,10 @@ function resetPositions(g) {
   g.scared = 0;
   g.chain = 0;
   g.dead = false;
+  g.turbo = 0;
+  g.comboN = 0;
+  g.comboT = 0;
+  g.comboMult = 1;
 }
 
 export function pos(e) {
@@ -183,16 +200,40 @@ function dogChoose(g) {
   };
 }
 
+function collectItem(g, e) {
+  const it = g.item;
+  if (!it || e.tx !== it.x || e.ty !== it.y) return;
+  g.item = null;
+  g.itemsTaken++;
+  const points = it.kind === 'fruit' ? CFG.fruitPoints : CFG.shoePoints;
+  g.score += points;
+  if (it.kind === 'shoe') g.turbo = CFG.turboTime;
+  g.events.push({ type: 'item', kind: it.kind, points, x: it.x, y: it.y });
+}
+
 function eatAt(g, e) {
+  collectItem(g, e);
   const i = e.ty * COLS + e.tx;
   const v = g.pellets[i];
   if (!v) return;
   g.pellets[i] = 0;
   g.left--;
   if (v === 1) {
-    g.score += 10;
-    g.events.push({ type: 'pellet', x: e.tx, y: e.ty });
+    g.comboN = g.comboT > 0 ? g.comboN + 1 : 1;
+    g.comboT = CFG.comboWindow;
+    const m = comboMult(g.comboN);
+    const points = 10 * m;
+    g.score += points;
+    g.events.push({ type: 'pellet', x: e.tx, y: e.ty, points, mult: m });
+    if (m > g.comboMult) { g.comboMult = m; g.bestMult = Math.max(g.bestMult, m); g.events.push({ type: 'combo', mult: m, x: e.tx, y: e.ty }); }
+    const eaten = g.total - g.left;
+    if (!g.item && g.spawned < CFG.itemAt.length && eaten >= Math.floor(g.total * CFG.itemAt[g.spawned])) {
+      g.item = { kind: g.spawned % 2 === 0 ? 'fruit' : 'shoe', x: ITEM_POS.x, y: ITEM_POS.y, t: CFG.itemTime };
+      g.spawned++;
+      g.events.push({ type: 'itemSpawn', kind: g.item.kind });
+    }
   } else {
+    g.comboT = CFG.comboWindow;
     g.score += 50;
     g.scared = CFG.scaredTime;
     g.chain = 0;
@@ -275,7 +316,17 @@ function sub(g, input, dt) {
   d.want = input.want ?? -1;
   // media vuelta en el medio del pasillo
   if (d.want >= 0 && d.dir >= 0 && d.want === opposite(d.dir)) flip(d);
-  advance(d, CFG.dogSpeed * dt, dogChoose(g), (e) => eatAt(g, e));
+  advance(d, CFG.dogSpeed * (g.turbo > 0 ? CFG.turboMult : 1) * dt, dogChoose(g), (e) => eatAt(g, e));
+
+  if (g.turbo > 0) g.turbo = Math.max(0, g.turbo - dt);
+  if (g.comboT > 0) {
+    g.comboT -= dt;
+    if (g.comboT <= 0) { g.comboT = 0; g.comboN = 0; g.comboMult = 1; g.events.push({ type: 'comboEnd' }); }
+  }
+  if (g.item) {
+    g.item.t -= dt;
+    if (g.item.t <= 0) { g.item = null; g.events.push({ type: 'itemGone' }); }
+  }
 
   if (g.scared > 0) {
     g.scared -= dt;

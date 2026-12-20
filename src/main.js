@@ -15,6 +15,22 @@ mountSettings(); // la tuerca de configuración, siempre visible
 initI18n(); // traduce todo al idioma elegido (en español no hace nada)
 let running = null;
 
+// Botón "Salir" arriba en el centro, en cualquier juego y en la tienda: cierra el telón y vuelve al menú.
+const exitBtn = document.createElement('button');
+exitBtn.className = 'exit-btn';
+exitBtn.textContent = 'Salir';
+exitBtn.hidden = true;
+document.body.appendChild(exitBtn);
+let exitAction = null;
+exitBtn.addEventListener('click', () => {
+  exitBtn.blur();
+  exitAction?.();
+});
+function setExit(fn) {
+  exitAction = fn;
+  exitBtn.hidden = !fn;
+}
+
 // Telón entre pantallas: se cierra, se cambia lo de atrás y se abre (menú ↔ juego).
 const curtain = createCurtain(document.body, { global: true });
 let busy = false;
@@ -53,6 +69,7 @@ function releaseMenuAudio() {
 const clickSfx = () => menuAudio?.play('click');
 
 function showMenu() {
+  setExit(null);
   history.replaceState(null, '', location.pathname);
   app.innerHTML = `
     <main class="menu">
@@ -85,7 +102,11 @@ function showMenu() {
   app.querySelector('[data-shop]').addEventListener('click', () => {
     ensureMenuAudio();
     clickSfx();
-    transition(() => showShop(app, { onBack: () => transition(showMenu) }));
+    transition(() => {
+      showShop(app, { onBack: () => transition(showMenu) });
+      // la tienda ya sabe volver con ESC: el botón hace lo mismo
+      setExit(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })));
+    });
   });
   // tarjetas de la sección elegida (se vuelven a dibujar al cambiar de pestaña, sin tocar el resto del menú)
   const cardsEl = app.querySelector('[data-cards]');
@@ -140,15 +161,16 @@ function launch(id) {
   releaseMenuAudio();
   app.innerHTML = '';
   history.replaceState(null, '', `?game=${id}`);
-  running = game.start(app, {
-    exit() {
-      transition(() => {
-        running?.dispose();
-        running = null;
-        showMenu();
-      });
-    },
-  });
+  const exit = () => {
+    transition(() => {
+      running?.dispose();
+      running = null;
+      showMenu();
+    });
+  };
+  running = game.start(app, { exit });
+  // mismo camino que ESC: cada juego hace su propia limpieza antes de pedir la salida
+  setExit(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })));
 }
 
 const wanted = new URLSearchParams(location.search).get('game');

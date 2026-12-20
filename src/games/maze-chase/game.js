@@ -6,8 +6,8 @@ import { createAudio } from '../../shared/audio.js';
 import { loadBest, saveBest } from '../../shared/record.js';
 import { store } from '../../shared/store.js';
 import { createCurtain } from '../../shared/curtain.js';
-import { setupRenderer, addEnvironment, disposeEnvironment, createSun, canvasTexture } from '../../shared/quality.js';
-import { MAP, COLS, ROWS, DX, DY, CFG, createGame, step, pos, loseLife } from './maze.js';
+import { setupRenderer, addEnvironment, disposeEnvironment, createSun, canvasTexture, noiseTexture, bumpTexture, makeNoise } from '../../shared/quality.js';
+import { MAP, COLS, ROWS, DX, DY, CFG, createGame, step, pos, loseLife, lifeBonus, ITEM_POS } from './maze.js';
 
 const BEST_KEY = 'doggy-adventures:maze:best-score';
 const S = 2; // lado de cada casilla (unidades de mundo)
@@ -27,6 +27,7 @@ export function start(container, { exit }) {
   setupRenderer(renderer, { exposure: 1.05 });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0a0d1f);
+  scene.fog = new THREE.Fog(0x0a0d1f, 70, 150);
   addEnvironment(renderer, scene, { intensity: 0.4 });
   const camera = new THREE.PerspectiveCamera(34, 1, 1, 300);
   const audio = createAudio('maze');
@@ -40,14 +41,28 @@ export function start(container, { exit }) {
   scene.add(sun, sun.target);
 
   // ---------- el laberinto ----------
-  const gridTex = own(canvasTexture(128, 128, (g, w, h) => {
-    g.fillStyle = '#0d1230';
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(120,150,255,.16)';
+  const gridTex = own(canvasTexture(256, 256, (g, w, h) => {
+    const nz = makeNoise(7);
+    const img = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const n = nz(x / 20, y / 20, 3);
+      const sp = (nz(x / 2.5, y / 2.5, 1) - 0.5) * 10;
+      const i = (y * w + x) * 4;
+      img.data[i] = 12 + n * 14 + sp;
+      img.data[i + 1] = 17 + n * 18 + sp;
+      img.data[i + 2] = 46 + n * 30 + sp;
+      img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    g.strokeStyle = 'rgba(120,150,255,.20)';
     g.lineWidth = 3;
     g.strokeRect(1.5, 1.5, w - 3, h - 3);
+    g.strokeStyle = 'rgba(255,255,255,.05)';
+    g.lineWidth = 1;
+    g.strokeRect(5.5, 5.5, w - 11, h - 11);
   }, { repeat: [COLS + 6, ROWS + 6], anisotropy: 8 }));
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry((COLS + 6) * S, (ROWS + 6) * S), own(new THREE.MeshStandardMaterial({ map: gridTex, roughness: 0.85, metalness: 0 })));
+  const floorBump = own(bumpTexture({ size: 128, scale: 10, seed: 5, repeat: [COLS + 6, ROWS + 6] }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry((COLS + 6) * S, (ROWS + 6) * S), own(new THREE.MeshStandardMaterial({ map: gridTex, bumpMap: floorBump, bumpScale: 0.6, roughness: 0.6, metalness: 0.15 })));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
@@ -59,7 +74,34 @@ export function start(container, { exit }) {
     else if (MAP[y][x] === '-') doorCell = [x, y];
   }
   const wallGeo = own(new RoundedBoxGeometry(S * 0.94, 1.5, S * 0.94, 3, 0.3));
-  const wallMat = own(new THREE.MeshStandardMaterial({ color: 0x2f45d6, roughness: 0.35, metalness: 0.25, emissive: 0x0a1470, emissiveIntensity: 0.55 }));
+  const brickTex = own(canvasTexture(256, 256, (g, w, h) => {
+    const nz = makeNoise(11);
+    g.fillStyle = '#5a6bd8';
+    g.fillRect(0, 0, w, h);
+    const rows = 6, bh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = r % 2 ? w / 8 : 0;
+      for (let k = -1; k < 4; k++) {
+        const x0 = off + k * (w / 4);
+        const v = 205 + (nz(r * 3.1 + k, k * 1.7 + r, 2) - 0.5) * 70;
+        g.fillStyle = `rgb(${v * 0.82 | 0},${v * 0.9 | 0},${Math.min(255, v + 25) | 0})`;
+        g.fillRect(x0 + 3, r * bh + 3, w / 4 - 6, bh - 6);
+      }
+    }
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,0,30,${Math.random() * 0.12})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  }, { anisotropy: 8 }));
+  const brickBump = own(canvasTexture(256, 256, (g, w, h) => {
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#000';
+    const rows = 6, bh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = r % 2 ? w / 8 : 0;
+      g.fillRect(0, r * bh, w, 4);
+      for (let k = -1; k < 4; k++) g.fillRect(off + k * (w / 4), r * bh, 4, bh);
+    }
+  }, { colorSpace: THREE.NoColorSpace, anisotropy: 8 }));
+  const wallMat = own(new THREE.MeshStandardMaterial({ color: 0x4a62f0, map: brickTex, bumpMap: brickBump, bumpScale: 2.2, roughness: 0.42, metalness: 0.2, emissive: 0x0a1470, emissiveIntensity: 0.5 }));
   const walls = new THREE.InstancedMesh(wallGeo, wallMat, wallCells.length);
   walls.castShadow = true;
   walls.receiveShadow = true;
@@ -67,15 +109,32 @@ export function start(container, { exit }) {
   const capMat = own(new THREE.MeshStandardMaterial({ color: 0x8aa2ff, roughness: 0.3, emissive: 0x4a62e0, emissiveIntensity: 0.5 }));
   const caps = new THREE.InstancedMesh(capGeo, capMat, wallCells.length);
   const m4 = new THREE.Matrix4();
+  const tint = new THREE.Color();
   wallCells.forEach(([x, y], i) => {
+    tint.setHSL(0.64 + (Math.random() - 0.5) * 0.03, 0.55, 0.78 + Math.random() * 0.22);
+    walls.setColorAt(i, tint);
     m4.makeTranslation(toX(x), 0.75, toZ(y));
     walls.setMatrixAt(i, m4);
     m4.makeTranslation(toX(x), 1.56, toZ(y));
     caps.setMatrixAt(i, m4);
   });
   scene.add(walls, caps);
+  // franja de neón en la base de las paredes
+  const trimGeo = own(new RoundedBoxGeometry(S * 0.99, 0.12, S * 0.99, 2, 0.05));
+  const trimMat = own(new THREE.MeshStandardMaterial({ color: 0x5ea0ff, emissive: 0x3d86ff, emissiveIntensity: 1.4, roughness: 0.3 }));
+  const trims = new THREE.InstancedMesh(trimGeo, trimMat, wallCells.length);
+  wallCells.forEach(([x, y], i) => { m4.makeTranslation(toX(x), 0.06, toZ(y)); trims.setMatrixAt(i, m4); });
+  scene.add(trims);
+  // brillo suave sobre el piso (textura radial)
+  const glowTex = own(canvasTexture(64, 64, (g, w, h) => {
+    const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, w, h);
+  }, { anisotropy: 1 }));
   if (doorCell) {
-    const door = new THREE.Mesh(own(new THREE.BoxGeometry(S * 0.96, 0.2, 0.28)), own(new THREE.MeshStandardMaterial({ color: 0xff7ad9, emissive: 0xff3fa8, emissiveIntensity: 0.6 })));
+    const door = new THREE.Mesh(own(new THREE.BoxGeometry(S * 0.96, 0.2, 0.28)), own(new THREE.MeshStandardMaterial({ color: 0xff7ad9, emissive: 0xff3fa8, emissiveIntensity: 1.2 })));
     door.position.set(toX(doorCell[0]), 0.5, toZ(doorCell[1]));
     scene.add(door);
   }
@@ -84,7 +143,7 @@ export function start(container, { exit }) {
   const pelletIdx = [];
   const bigBones = [];
   const treatGeo = own(new THREE.SphereGeometry(0.17, 12, 8));
-  const treatMat = own(new THREE.MeshStandardMaterial({ color: 0xfff1c2, roughness: 0.4, emissive: 0xffd27a, emissiveIntensity: 0.35 }));
+  const treatMat = own(new THREE.MeshStandardMaterial({ color: 0xfff1c2, roughness: 0.2, metalness: 0.3, emissive: 0xffd27a, emissiveIntensity: 0.4 }));
   let nTreats = 0;
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (MAP[y][x] === '.') nTreats++;
   const treats = new THREE.InstancedMesh(treatGeo, treatMat, nTreats);
@@ -114,9 +173,60 @@ export function start(container, { exit }) {
     b.scale.setScalar(1.15);
     b.castShadow = true;
     b.userData = { x, y };
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffc860, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+    gl.rotation.x = -Math.PI / 2;
+    gl.position.set(toX(x), 0.04, toZ(y));
+    scene.add(gl);
+    const pl = new THREE.PointLight(0xffc060, 14, 9, 2);
+    pl.position.set(toX(x), 1.6, toZ(y));
+    scene.add(pl);
+    b.userData.glow = gl;
+    b.userData.light = pl;
     scene.add(b);
     bigBones.push(b);
   }
+
+  // bonus que aparece abajo de la casa: fruta (puntos) o zapatillas (turbo)
+  const bonusItem = new THREE.Group();
+  const cherryMat = own(new THREE.MeshStandardMaterial({ color: 0xff2d55, roughness: 0.25, emissive: 0x8a0a25, emissiveIntensity: 0.6 }));
+  const cherry = new THREE.Group();
+  for (const sx of [-0.3, 0.3]) {
+    const c = new THREE.Mesh(own(new THREE.SphereGeometry(0.34, 14, 10)), cherryMat);
+    c.position.set(sx, 0, 0);
+    cherry.add(c);
+    const st = new THREE.Mesh(own(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 6)), own(new THREE.MeshStandardMaterial({ color: 0x4fd36a })));
+    st.position.set(sx * 0.4, 0.5, 0);
+    st.rotation.z = -sx * 0.9;
+    cherry.add(st);
+  }
+  const shoe = new THREE.Group();
+  const shoeBody = new THREE.Mesh(own(new RoundedBoxGeometry(1.1, 0.5, 0.55, 3, 0.18)), own(new THREE.MeshStandardMaterial({ color: 0x2fa8ff, roughness: 0.3, emissive: 0x0a5a9a, emissiveIntensity: 0.7 })));
+  const shoeStripe = new THREE.Mesh(own(new THREE.BoxGeometry(0.8, 0.1, 0.58)), own(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.4 })));
+  shoeStripe.position.y = 0.1;
+  shoe.add(shoeBody, shoeStripe);
+  bonusItem.add(cherry, shoe);
+  const itemGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), own(new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })));
+  itemGlow.rotation.x = -Math.PI / 2;
+  itemGlow.position.y = 0.05;
+  bonusItem.add(itemGlow);
+  bonusItem.position.set(toX(ITEM_POS.x), 0.8, toZ(ITEM_POS.y));
+  bonusItem.visible = false;
+  scene.add(bonusItem);
+
+  // luciérnagas / motas de luz flotando
+  const MOTES = 70;
+  const moteGeo = own(new THREE.BufferGeometry());
+  const motePos = new Float32Array(MOTES * 3);
+  const moteSeed = [];
+  for (let i = 0; i < MOTES; i++) {
+    motePos[i * 3] = (Math.random() - 0.5) * COLS * S;
+    motePos[i * 3 + 1] = 0.6 + Math.random() * 2.6;
+    motePos[i * 3 + 2] = (Math.random() - 0.5) * ROWS * S;
+    moteSeed.push(Math.random() * 100);
+  }
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+  const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ map: glowTex, color: 0x9fc0ff, size: 0.42, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  scene.add(motes);
 
   // ---------- doggy y los gatos ----------
   const gameState = createGame((Math.random() * 2 ** 31) | 0);
@@ -209,6 +319,7 @@ export function start(container, { exit }) {
       </div>
     </div>
     <div class="hud-center" data-msg></div>
+    <div data-status style="position:absolute;left:50%;bottom:74px;transform:translateX(-50%);display:flex;gap:10px;pointer-events:none;font-weight:800;font-size:15px;text-shadow:0 2px 6px #000"></div>
     <div class="touch">
       <div class="dpad"><button data-k="up">▲</button><button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button></div>
       <div></div>
@@ -230,6 +341,9 @@ export function start(container, { exit }) {
   let want = -1;
   let chompCool = 0;
   let wasScared = false;
+  let bonusLives = 0;
+  let trailCool = 0;
+  let lastStatus = '';
   const keys = [];
   const touchDirs = [];
 
@@ -299,6 +413,7 @@ export function start(container, { exit }) {
   function finish(won) {
     state = 'done';
     timer = END_DELAY;
+    if (won) { bonusLives = lifeBonus(gameState); gameState.score += bonusLives; }
     newRecord = gameState.score > best;
     if (newRecord) { best = gameState.score; saveBest(BEST_KEY, best); }
     if (won) { store.addCoins(10); audio.play('win'); if (newRecord) audio.play('record'); } else audio.play('gameover');
@@ -312,10 +427,28 @@ export function start(container, { exit }) {
         m4.makeScale(0, 0, 0);
         treats.setMatrixAt(pelletIdx[ev.y * COLS + ev.x], m4);
         treats.instanceMatrix.needsUpdate = true;
+      } else if (ev.type === 'combo') {
+        audio.play('point');
+        popText(`x${ev.mult}`, toX(ev.x), toZ(ev.y), ev.mult >= 4 ? '#ff6bd6' : '#7be0ff');
+        burst(toX(ev.x), toZ(ev.y), 0x7be0ff, 10);
+      } else if (ev.type === 'itemSpawn') {
+        audio.play('coin');
+        bonusItem.visible = true;
+        cherry.visible = ev.kind === 'fruit';
+        shoe.visible = ev.kind === 'shoe';
+        itemGlow.material.color.setHex(ev.kind === 'fruit' ? 0xff5a7a : 0x5ac8ff);
+      } else if (ev.type === 'itemGone') {
+        bonusItem.visible = false;
+      } else if (ev.type === 'item') {
+        bonusItem.visible = false;
+        audio.play(ev.kind === 'fruit' ? 'golden' : 'jump');
+        store.addCoins(1);
+        popText(String(ev.points), toX(ev.x), toZ(ev.y), ev.kind === 'fruit' ? '#ff6b8a' : '#7be0ff');
+        burst(toX(ev.x), toZ(ev.y), ev.kind === 'fruit' ? 0xff5a7a : 0x5ac8ff, 18);
       } else if (ev.type === 'power') {
         audio.play('power');
         const b = bigBones.find((o) => o.userData.x === ev.x && o.userData.y === ev.y);
-        if (b) b.visible = false;
+        if (b) { b.visible = false; b.userData.glow.visible = false; b.userData.light.visible = false; }
         burst(toX(ev.x), toZ(ev.y), 0xfff4d6, 14);
       } else if (ev.type === 'eatCat') {
         audio.play('eatcat');
@@ -394,7 +527,7 @@ export function start(container, { exit }) {
       y = state === 'done' && gameState.won ? Math.abs(Math.sin(t * 7)) * 0.6 : 0;
     }
     dogHolder.position.set(toX(dp.x), y, toZ(dp.y));
-    dog.update(dt, { dir: 1, speed: moving ? 7 : 0, grounded: true, vy: 0, time: t });
+    dog.update(dt, { dir: 1, speed: moving ? (gameState.turbo > 0 ? 10 : 7) : 0, grounded: true, vy: 0, time: t });
 
     const scaredLeft = gameState.scared;
     gameState.cats.forEach((c, i) => {
@@ -421,10 +554,29 @@ export function start(container, { exit }) {
       v.holder.scale.setScalar(scared ? 0.92 : 1);
     });
 
+    if (bonusItem.visible) {
+      const left = gameState.item ? gameState.item.t : 0;
+      bonusItem.rotation.y = t * 2.4;
+      bonusItem.position.y = 0.9 + Math.sin(t * 4) * 0.15;
+      bonusItem.scale.setScalar(left < 3 && Math.floor(t * 8) % 2 === 0 ? 0.6 : 1);
+    }
+    // estela de polvo celeste mientras dura el turbo
+    trailCool -= dt;
+    if (gameState.turbo > 0 && state === 'playing' && trailCool <= 0) {
+      trailCool = 0.05;
+      burst(toX(dp.x), toZ(dp.y), 0x5ac8ff, 2);
+    }
     bigBones.forEach((b, i) => {
       b.rotation.y = t * 2 + i;
       b.position.y = 0.75 + Math.sin(t * 3 + i) * 0.1;
+      b.userData.glow.material.opacity = 0.4 + Math.sin(t * 3 + i) * 0.12;
+      b.userData.light.intensity = 12 + Math.sin(t * 3 + i) * 3;
     });
+    for (let i = 0; i < MOTES; i++) {
+      motePos[i * 3 + 1] = 1.4 + Math.sin(t * 0.6 + moteSeed[i]) * 1.1;
+      motePos[i * 3] += Math.sin(t * 0.4 + moteSeed[i] * 2) * dt * 0.5;
+    }
+    moteGeo.attributes.position.needsUpdate = true;
     treatMat.emissiveIntensity = 0.3 + Math.sin(t * 4) * 0.08;
 
     for (let i = popSprites.length - 1; i >= 0; i--) {
@@ -462,6 +614,21 @@ export function start(container, { exit }) {
   resize();
   window.addEventListener('resize', resize);
 
+  function updateStatus() {
+    const g = gameState;
+    const sig = `${state === 'playing' || state === 'respawn' ? 1 : 0}|${g.comboMult}|${Math.ceil(g.turbo)}|${Math.ceil(g.scared)}`;
+    if (sig === lastStatus) return;
+    lastStatus = sig;
+    const chip = (color, label, val) => `<span style="padding:3px 10px;border-radius:14px;background:#000a;border:1px solid ${color};color:${color}"><span>${label}</span> <span>${val}</span></span>`;
+    let h = '';
+    if (state === 'playing' || state === 'respawn') {
+      if (g.comboMult > 1) h += chip('#7be0ff', 'Racha', `x${g.comboMult}`);
+      if (g.turbo > 0) h += chip('#5ac8ff', 'Turbo', `${Math.ceil(g.turbo)}`);
+      if (g.scared > 0) h += chip('#ffd23f', 'Gatos asustados', `${Math.ceil(g.scared)}`);
+    }
+    $('[data-status]').innerHTML = h;
+  }
+
   let lastHud = '';
   function updateHud() {
     const sig = `${state}|${gameState.score}|${gameState.lives}|${best}|${newRecord}|${store.coins()}|${gameState.left}`;
@@ -477,11 +644,12 @@ export function start(container, { exit }) {
       msg = `<h1>Laberinto de gatos</h1>
         <p>Comé todos los huesitos sin que te agarren los gatos.</p>
         <p class="dim">El hueso grande los asusta un rato: ¡ahí te los podés comer!</p>
+        <p class="dim">Comé huesitos seguidos para armar una racha. La fruta suma puntos y las zapatillas te dan turbo.</p>
         <p class="dim">Apretá una flecha para empezar</p>`;
     } else if (state === 'respawn') msg = '<h1>¡Listo!</h1>';
     else if (state === 'done') {
       msg = gameState.won
-        ? `<h1>${newRecord ? '¡Nuevo récord!' : '¡Laberinto limpio!'}</h1><p>${gameState.score} puntos${best ? ` · mejor ${best}` : ''}</p>`
+        ? `<h1>${newRecord ? '¡Nuevo récord!' : '¡Laberinto limpio!'}</h1><p>${gameState.score} puntos${best ? ` · mejor ${best}` : ''}</p><p class="dim">${bonusLives > 0 ? `<span>Bonus por vidas</span> <span>+${bonusLives}</span>${gameState.lives === CFG.lives ? ' · <span>¡Sin perder ninguna vida!</span>' : ''}` : ''}</p>`
         : `<h1>¡Te atraparon!</h1><p>${gameState.score} puntos · quedaban ${gameState.left} huesitos</p>`;
     }
     $('[data-msg]').innerHTML = msg;
@@ -496,6 +664,7 @@ export function start(container, { exit }) {
     updateViews(dt);
     renderer.render(scene, camera);
     updateHud();
+    updateStatus();
   }
   raf = requestAnimationFrame(frame);
   if (import.meta.env.DEV) window.__maze = { g: gameState, get state() { return state; }, press, begin };
@@ -510,6 +679,11 @@ export function start(container, { exit }) {
       disposables.forEach((o) => o.dispose?.());
       walls.dispose();
       caps.dispose();
+      trims.dispose();
+      itemGlow.geometry.dispose();
+      bigBones.forEach((b) => { b.userData.glow.geometry.dispose(); b.userData.glow.material.dispose(); b.userData.light.dispose?.(); });
+      motes.geometry.dispose();
+      motes.material.dispose();
       treats.dispose();
       catViews.forEach((v) => v.shell.material.dispose());
       popSprites.forEach((s) => { s.sp.material.map.dispose(); s.sp.material.dispose(); });

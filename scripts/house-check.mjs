@@ -1,4 +1,4 @@
-import { resolveDog, turnDog, moveDog, BODY, CFG, START, SPOTS, FURNITURE, WALLS, DOG_R, resolve, createHunt, bite, hotness, isDone, pickCushions, mulberry32, roomOf } from '../src/games/house-hunt/house.js';
+import { resolveDog, turnDog, moveDog, BODY, CFG, START, SPOTS, FURNITURE, WALLS, DOG_R, resolve, createHunt, bite, hotness, isDone, pickCushions, mulberry32, roomOf, pickItems, clearance, collect, ITEM_CFG, multOf, newScore, addPoints, tickScore, timeBonus } from '../src/games/house-hunt/house.js';
 
 let ok = true;
 const check = (name, cond) => { console.log((cond ? 'ok     ' : 'FALLA  ') + name); if (!cond) ok = false; };
@@ -105,6 +105,32 @@ check('los cuatro ambientes se conectan', ['living', 'kitchen', 'bedroom', 'stud
   const c = h.cushions[0];
   check('caliente cerca', hotness(h, c.x + 1, c.z).level === 'hot');
   check('frío lejos', hotness({ ...h, cushions: [c] }, c.x + 20, c.z).level === 'cold');
+}
+
+// objetos sueltos, combo y puntos
+{
+  let allOk = true, reach = true;
+  for (let seed = 1; seed <= 30; seed++) {
+    const its = pickItems(seed);
+    if (its.length !== ITEM_CFG.bone + ITEM_CFG.turbo + ITEM_CFG.nose) allOk = false;
+    for (const it of its) {
+      if (clearance(it.x, it.z) < 1.3) allOk = false;
+      if (!seen.has(key(Math.round(it.x / STEP), Math.round(it.z / STEP)))) { reach = false; console.log('inalcanzable', seed, it.kind, it.x.toFixed(1), it.z.toFixed(1)); }
+    }
+  }
+  check('30 semillas: todos los objetos se colocan en lugar libre', allOk);
+  check('todos los objetos son alcanzables caminando', reach);
+  const its = pickItems(3);
+  const it = its[0];
+  check('no agarra lejos', collect(its, it.x + 9, it.z) === null);
+  check('agarra cerca y una sola vez', collect(its, it.x, it.z) === it && collect(its, it.x, it.z) === null);
+  const s = newScore();
+  const g = [addPoints(s, 10), addPoints(s, 10), addPoints(s, 10), addPoints(s, 10)];
+  check('racha: x1 las primeras 3, x2 la 4ª', g.join() === '10,10,10,20' && multOf(s.combo) === 2);
+  tickScore(s, 1); check('la racha sigue dentro de la ventana', s.combo === 4);
+  tickScore(s, 3); check('la racha se corta sola', s.combo === 0 && s.maxCombo === 4);
+  check('multiplicador tope', multOf(99) === ITEM_CFG.maxMult);
+  check('bonus de tiempo', timeBonus(60) === 360 && timeBonus(999) === 0);
 }
 
 process.exit(ok ? 0 : 1);

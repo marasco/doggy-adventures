@@ -4,7 +4,7 @@ import { createAudio } from '../../shared/audio.js';
 import { loadBest, saveBest } from '../../shared/record.js';
 import { store } from '../../shared/store.js';
 import { createCurtain } from '../../shared/curtain.js';
-import { createRun, stepRun } from './swim.js';
+import { createRun, stepRun, CFG, nearBonus } from './swim.js';
 import { createShark } from './sharks.js';
 import { createHazard } from './hazards.js';
 import { buildSeaWorld, laneY } from './world.js';
@@ -84,6 +84,85 @@ export function start(container, { exit }) {
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xcdf3ff, transparent: true, opacity: 0.8, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
   const cam = { x: CAM_AHEAD };
 
+  // ---- novedades: ítems, burbuja, rasantes, bancos de perlas ----
+  const itemGeo = {
+    pearl: new THREE.SphereGeometry(0.45, 16, 12),
+    shield: new THREE.SphereGeometry(0.62, 18, 14),
+    golden: new THREE.SphereGeometry(0.5, 14, 10),
+  };
+  itemGeo.golden.scale(1.6, 0.9, 0.6);
+  const itemMat = {
+    pearl: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xbfe6ff, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.3 }),
+    shield: new THREE.MeshStandardMaterial({ color: 0x7fd8ff, emissive: 0x2a9ad8, emissiveIntensity: 0.7, roughness: 0.1, transparent: true, opacity: 0.6 }),
+    golden: new THREE.MeshStandardMaterial({ color: 0xffd23a, emissive: 0xc88a00, emissiveIntensity: 0.9, roughness: 0.25, metalness: 0.6 }),
+  };
+  const itemMeshes = new Map();
+  const bubble = new THREE.Mesh(new THREE.SphereGeometry(1.5, 20, 14), new THREE.MeshBasicMaterial({ color: 0x9fe4ff, transparent: true, opacity: 0.28, fog: false, depthWrite: false }));
+  bubble.visible = false;
+  scene.add(bubble);
+  function clearItems() {
+    for (const m of itemMeshes.values()) scene.remove(m);
+    itemMeshes.clear();
+  }
+  function syncItems() {
+    const alive = new Set();
+    for (const it of run.items) {
+      alive.add(it.id);
+      let m = itemMeshes.get(it.id);
+      if (!m) {
+        m = new THREE.Mesh(itemGeo[it.kind], itemMat[it.kind]);
+        scene.add(m);
+        itemMeshes.set(it.id, m);
+      }
+      m.position.set(it.x, laneY(it.lane) + Math.sin(t * 3 + it.id) * 0.15, 0.2);
+      m.rotation.y = t * 2;
+    }
+    for (const [id, m] of itemMeshes) {
+      if (!alive.has(id)) {
+        scene.remove(m);
+        itemMeshes.delete(id);
+      }
+    }
+  }
+  const fxBar = document.createElement('div');
+  fxBar.style.cssText = 'position:absolute;top:64px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:none;font-weight:800;text-shadow:0 2px 6px #000;color:#fff';
+  hud.appendChild(fxBar);
+  const toastEl = document.createElement('div');
+  toastEl.style.cssText = 'position:absolute;top:28%;left:50%;transform:translateX(-50%);pointer-events:none;font-weight:900;font-size:26px;color:#fff;text-shadow:0 3px 10px #000;opacity:0;transition:opacity .3s;white-space:nowrap';
+  hud.appendChild(toastEl);
+  let toastTimer = 0;
+  function toast(parts, color = '#ffd23a') {
+    toastEl.textContent = '';
+    toastEl.style.color = color;
+    for (const p of parts) {
+      const sp = document.createElement('span');
+      sp.textContent = p;
+      toastEl.appendChild(sp);
+    }
+    toastEl.style.opacity = '1';
+    toastTimer = 1.5;
+  }
+  let lastFx = '';
+  function updateFxBar() {
+    const sig = `${state}|${run.shield}|${run.nearStreak}`;
+    if (sig === lastFx) return;
+    lastFx = sig;
+    fxBar.textContent = '';
+    if (state !== 'playing') return;
+    const chip = (bg, parts) => {
+      const d = document.createElement('div');
+      d.style.cssText = `background:${bg};padding:4px 10px;border-radius:14px;font-size:14px`;
+      for (const p of parts) {
+        const sp = document.createElement('span');
+        sp.textContent = p;
+        d.appendChild(sp);
+      }
+      fxBar.appendChild(d);
+    };
+    if (run.shield) chip('rgba(40,150,230,.85)', ['🫧 ', 'Burbuja']);
+    if (run.nearStreak > 0) chip('rgba(255,0,104,.85)', ['😮 ', 'Rasantes', ` x${run.nearStreak}`]);
+  }
+
   function commitRecord() {
     if (run.score > best) {
       best = run.score;
@@ -120,6 +199,7 @@ export function start(container, { exit }) {
     curtain.open();
     commitRecord();
     removeSharkMeshes();
+    clearItems();
     eat = null;
     dachshund.root.scale.setScalar(1);
     dachshund.root.visible = true;
@@ -244,6 +324,27 @@ export function start(container, { exit }) {
       else if (ev === 'dodge') {
         store.addCoins(1); // cada tiburón esquivado es también una moneda para la tienda
         audio.play('coin');
+      } else if (ev === 'near') {
+        const extra = nearBonus(run);
+        store.addCoins(extra);
+        audio.play('snap');
+        toast(['😮 ', '¡Rasante!', ` +${extra} `, 'monedas'], '#ff5a9a');
+      } else if (ev === 'item:pearl' || ev === 'item:golden') {
+        const n = CFG.itemCoins[ev.slice(5)];
+        store.addCoins(n);
+        audio.play(ev === 'item:golden' ? 'golden' : 'pick');
+        world.burst(run.x, laneY(run.lane), 1, { n: 10, speed: 2, size: 0.6 });
+        toast([ev === 'item:golden' ? '🐠 ' : '🦪 ', `+${n} `, 'monedas']);
+      } else if (ev === 'item:shield') {
+        audio.play('power');
+        toast(['🫧 ', 'Burbuja: aguanta un golpe'], '#9fe4ff');
+      } else if (ev === 'shield') {
+        audio.play('boom');
+        world.burst(run.x, laneY(run.lane), 1, { n: 30, speed: 4, size: 1 });
+        toast(['🫧 ', '¡La burbuja te salvó!'], '#9fe4ff');
+      } else if (ev === 'bonus') {
+        audio.play('cheer');
+        toast(['🦪 ', '¡Banco de perlas!'], '#ffffff');
       } else if (ev === 'hit') die();
     }
   }
@@ -345,6 +446,11 @@ export function start(container, { exit }) {
     }
     dachshund.update(dt, { dir: 1, speed: state === 'playing' ? 8 : 2, grounded: true, vy: 0, time: t });
     syncSharks(dt);
+    syncItems();
+    bubble.visible = !dead && (run.shield > 0 || run.inv > 0) && (run.shield > 0 || Math.floor(t * 12) % 2 === 0);
+    bubble.position.set(dachshund.root.position.x, y, 0.5);
+    if (toastTimer > 0 && (toastTimer -= dt) <= 0) toastEl.style.opacity = '0';
+    updateFxBar();
 
     cam.x += (run.x + CAM_AHEAD - cam.x) * (1 - Math.exp(-dt * 8));
     world.update(cam.x, t, dt);
@@ -377,6 +483,7 @@ export function start(container, { exit }) {
       msg = `<h1>Mar de tiburones</h1>
         <p>Doggy nada en el mar y le vienen tiburones de frente. Cambiá de carril con ↑ y ↓.</p>
         <p class="dim">Cada tiburón esquivado es un punto y una moneda. Cada vez vienen más y más seguido, y con el tiempo se suman medusas, minas, anclas y peces espada. Si te toca cualquiera, empezás de nuevo${best ? ` (récord: ${best})` : ''}.</p>
+        <p class="dim">Juntá perlas y peces dorados para ganar monedas, y burbujas para aguantar un golpe. Pasá rasante de un tiburón y ganás monedas extra.</p>
         <p class="dim">Apretá ESPACIO para empezar</p>`;
     } else if (state === 'dead') {
       msg = `<h1>${newRecord ? '¡Nuevo récord!' : DEATH[run.hit?.kind] || '¡Perdiste!'}</h1>
@@ -411,6 +518,11 @@ export function start(container, { exit }) {
       audio.dispose();
       removeSharkMeshes();
       clearFlash();
+      clearItems();
+      for (const g of Object.values(itemGeo)) g.dispose();
+      for (const m of Object.values(itemMat)) m.dispose();
+      bubble.geometry.dispose();
+      bubble.material.dispose();
       flashGeo.dispose();
       flashMat.dispose();
       ringGeo.dispose();

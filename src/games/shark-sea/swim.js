@@ -28,6 +28,19 @@ export const CFG = {
   },
   specialOnly: [0.3, 0.55], // prob. de que una ola de 1 sola cosa sea un obstáculo especial: [al empezar, dificultad máxima]
   specialMixed: [0.5, 0.85], // prob. de que una de las 2 cosas de una ola doble sea un obstáculo especial (la otra es tiburón)
+  // novedades
+  nearLane: 0.95, // pasar a menos de esto (en carriles) de un tiburón al cruzarlo = esquive "rasante" (cambio de carril a último momento)
+  nearMaxBonus: 4, // monedas extra máximas por racha de rasantes
+  itemGap: [60, 130], // metros entre ítems sueltos
+  itemHalf: 1.1, // alcance para agarrar un ítem
+  itemLane: 0.6,
+  itemWeights: { pearl: 0.6, shield: 0.2, golden: 0.2 }, // perla +2 monedas, burbuja = aguanta 1 golpe, pez dorado +5 monedas
+  itemCoins: { pearl: 2, golden: 5 },
+  shieldInv: 1.5, // segundos de invulnerabilidad tras romperse la burbuja
+  bonusFirst: 450, // metros hasta el primer banco de perlas
+  bonusGap: [600, 900],
+  bonusPearls: 14,
+  bonusStep: 4, // metros entre perlas
 };
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -55,10 +68,19 @@ export function createRun(seed = (Math.random() * 2 ** 31) | 0) {
     hit: null, // { kind: 'shark' | 'jelly' | 'mine' | 'anchor' | 'sword', id } de lo que te tocó
     nextX: CFG.firstX,
     nextId: 0,
+    items: [], // { id, kind, x, lane, taken }
+    nextItem: 70,
+    nextItemId: 0,
+    shield: 0, // 1 = burbuja puesta
+    inv: 0, // segundos de invulnerabilidad
+    nearStreak: 0, // rasantes seguidos
+    bonuses: [], // { x0, x1, said } bancos de perlas
+    nextBonus: CFG.bonusFirst,
     prevFree: [0, 1, 2], // carriles libres de la ola anterior
     score: 0, // tiburones esquivados
     dead: false,
     rng: mulberry32(seed),
+    rng2: mulberry32(seed ^ 0x5bd1e995), // ítems y bancos de perlas (aparte, para no alterar las olas)
   };
 }
 
@@ -73,7 +95,43 @@ function pickHazard(run, p) {
   return open[0][0];
 }
 
+// ítems sueltos: perla, burbuja o pez dorado, en un carril al azar
+function spawnItem(run) {
+  const w = CFG.itemWeights;
+  const r = run.rng2();
+  const kind = r < w.pearl ? 'pearl' : r < w.pearl + w.shield ? 'shield' : 'golden';
+  run.items.push({ id: run.nextItemId++, kind, x: run.nextItem, lane: Math.floor(run.rng2() * 3), taken: false });
+  run.nextItem += lerp(CFG.itemGap[0], CFG.itemGap[1], run.rng2());
+}
+
+// banco de perlas: un tramo sin tiburones con perlas en zigzag
+function spawnBonus(run) {
+  const x0 = run.nextX + 15;
+  for (let k = 0; k < CFG.bonusPearls; k++) {
+    run.items.push({ id: run.nextItemId++, kind: 'pearl', x: x0 + k * CFG.bonusStep, lane: Math.round(1 + Math.sin(k * 0.9)), taken: false, bonus: true });
+  }
+  const x1 = x0 + CFG.bonusPearls * CFG.bonusStep;
+  run.bonuses.push({ x0, x1, said: false });
+  run.nextX = x1 + 30;
+  run.nextItem = Math.max(run.nextItem, x1 + 10);
+  run.prevFree = [0, 1, 2];
+  run.nextBonus = x1 + lerp(CFG.bonusGap[0], CFG.bonusGap[1], run.rng2());
+}
+
+// true si la burbuja o la invulnerabilidad absorben el golpe
+function absorb(run, events) {
+  if (run.inv > 0) return true;
+  if (run.shield > 0) {
+    run.shield = 0;
+    run.inv = CFG.shieldInv;
+    events.push('shield');
+    return true;
+  }
+  return false;
+}
+
 function spawn(run) {
+  if (run.nextX >= run.nextBonus) return spawnBonus(run);
   const p = progress(run);
   const two = run.rng() < lerp(0.1, 0.7, p); // cada vez más olas de 2 tiburones
   const n = two ? 2 : 1;
@@ -131,6 +189,7 @@ export function stepRun(run, input, dt) {
   const events = [];
   if (run.dead) return events;
   run.t += dt;
+  run.inv = Math.max(0, run.inv - dt);
   const p = progress(run);
   run.speed = lerp(CFG.speedMin, CFG.speedMax, p);
   run.x += run.speed * dt;
@@ -145,12 +204,30 @@ export function stepRun(run, input, dt) {
   run.laneVel = (run.lane - prev) / dt;
 
   while (run.nextX < run.x + CFG.spawnAhead) spawn(run);
+  while (run.nextItem < run.x + CFG.spawnAhead) spawnItem(run);
+
+  for (const b of run.bonuses) {
+    if (!b.said && run.x >= b.x0 - 12) {
+      b.said = true;
+      events.push('bonus');
+    }
+  }
+  for (const it of run.items) {
+    if (it.taken) continue;
+    if (Math.abs(it.x - run.x) < CFG.itemHalf + CFG.dogHalf && Math.abs(it.lane - run.lane) < CFG.itemLane) {
+      it.taken = true;
+      if (it.kind === 'shield') run.shield = 1;
+      events.push('item:' + it.kind);
+    }
+  }
+  run.items = run.items.filter((it) => !it.taken && it.x > run.x - 15);
 
   for (const s of run.sharks) {
     s.x -= s.speed * dt;
     if (s.done) continue;
     const dx = Math.abs(s.x - run.x);
-    if (dx < CFG.sharkHalf + CFG.dogHalf && Math.abs(s.lane - run.lane) < CFG.hitLane) {
+    if (dx < CFG.sharkHalf + CFG.dogHalf + 0.3) s.minD = Math.min(s.minD ?? 9, Math.abs(s.lane - run.lane));
+    if (dx < CFG.sharkHalf + CFG.dogHalf && Math.abs(s.lane - run.lane) < CFG.hitLane && !absorb(run, events)) {
       run.dead = true;
       run.hit = { kind: 'shark', id: s.id };
       events.push('hit');
@@ -160,6 +237,10 @@ export function stepRun(run, input, dt) {
       s.done = true;
       run.score += 1;
       events.push('dodge');
+      if (s.minD !== undefined && s.minD < CFG.nearLane && s.minD >= CFG.hitLane) {
+        run.nearStreak += 1;
+        events.push('near');
+      } else run.nearStreak = 0;
     }
   }
   run.sharks = run.sharks.filter((s) => s.x > run.x - CFG.cleanup);
@@ -169,7 +250,7 @@ export function stepRun(run, input, dt) {
     const tau = (h.ref.x - run.x) / (run.speed + h.ref.speed); // segundos hasta cruzarse
     h.x = run.x + tau * (run.speed + h.speed);
     h.lane = h.cross + h.vy * tau; // sube/cae de a poco: llega a `cross` justo en el cruce
-    if (Math.abs(h.x - run.x) < h.half + CFG.dogHalf && Math.abs(h.lane - run.lane) < CFG.hitLane) {
+    if (Math.abs(h.x - run.x) < h.half + CFG.dogHalf && Math.abs(h.lane - run.lane) < CFG.hitLane && !absorb(run, events)) {
       run.dead = true;
       run.hit = { kind: h.kind, id: h.id };
       events.push('hit');
@@ -179,3 +260,6 @@ export function stepRun(run, input, dt) {
   run.hazards = run.hazards.filter((h) => h.x > run.x - CFG.cleanup && h.lane > -4 && h.lane < 5);
   return events;
 }
+
+// monedas extra de un esquive rasante según la racha
+export const nearBonus = (run) => Math.min(CFG.nearMaxBonus, run.nearStreak);

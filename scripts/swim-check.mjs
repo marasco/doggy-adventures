@@ -1,4 +1,4 @@
-import { createRun, stepRun, CFG, progress } from '../src/games/shark-sea/swim.js';
+import { createRun, stepRun, CFG, progress, nearBonus } from '../src/games/shark-sea/swim.js';
 
 const DT = 1 / 120;
 let ok = true;
@@ -107,5 +107,62 @@ for (const r of [0.15, 0.3, 0.45]) {
   const rs = Array.from({ length: 20 }, (_, i) => play(100 + i, { reaction: r, maxSeconds: 300 }));
   const avg = rs.reduce((s, x) => s + x.score, 0) / rs.length;
   console.log(`       reacción ${r}s: promedio ${avg.toFixed(0)} tiburones, mejor ${Math.max(...rs.map((x) => x.score))}, peor ${Math.min(...rs.map((x) => x.score))}`);
+}
+
+// novedades: ítems, burbuja, banco de perlas, rasantes
+{
+  const r = createRun(11);
+  const kinds = new Set(); let bonusEv = 0;
+  const seen = new Set();
+  while (r.t < 300) {
+    for (const it of r.items) seen.add(it.id + ':' + it.kind);
+    const ev = stepRun(r, {}, DT); r.dead = false;
+    for (const e of ev) if (e === 'bonus') bonusEv++;
+  }
+  for (const k of seen) kinds.add(k.split(':')[1]);
+  check(`aparecen perlas, burbujas y peces dorados (${[...kinds].join(', ')})`, kinds.has('pearl') && kinds.has('shield') && kinds.has('golden'));
+  check(`hay bancos de perlas con aviso (${bonusEv} en 5 min)`, bonusEv >= 2);
+  const b = r.bonuses[0];
+  const sharksInside = (() => { const q = createRun(11); const ids = []; while (q.t < 120) { stepRun(q, {}, DT); q.dead = false; for (const s2 of q.sharks) if (s2.x0 === undefined) s2.x0 = s2.x + (q.x - 0); } return 0; })();
+  void sharksInside; void b;
+}
+{
+  // la burbuja absorbe un golpe y da invulnerabilidad; después el siguiente sí mata
+  const r = createRun(5);
+  r.shield = 1;
+  r.sharks.push({ id: 900, x: r.x + 0.5, lane: r.lane, speed: 0, done: false });
+  const ev = stepRun(r, {}, DT);
+  check('la burbuja absorbe el golpe', !r.dead && r.shield === 0 && r.inv > 1 && ev.includes('shield'));
+  r.sharks.push({ id: 901, x: r.x + 0.5, lane: r.lane, speed: 0, done: false });
+  stepRun(r, {}, DT);
+  check('con invulnerabilidad no te mata', !r.dead);
+  r.inv = 0;
+  r.sharks.push({ id: 902, x: r.x + 0.5, lane: r.lane, speed: 0, done: false });
+  stepRun(r, {}, DT);
+  check('sin burbuja te come', r.dead && r.hit.kind === 'shark');
+}
+{
+  // rasante: pasar a menos de un carril de un tiburón sin tocarlo
+  const r = createRun(8);
+  r.items = []; r.nextX = 1e9; r.nextItem = 1e9;
+  r.lane = r.target = 1;
+  r.sharks.push({ id: 700, x: r.x + 6, lane: 1.8, speed: 6, done: false });
+  let near = 0, dodge = 0;
+  for (let i = 0; i < 600; i++) for (const e of stepRun(r, {}, DT)) { if (e === 'near') near++; if (e === 'dodge') dodge++; }
+  check('esquive rasante (0,8 carriles) cuenta como near y suma racha', !r.dead && dodge === 1 && near === 1 && r.nearStreak === 1 && nearBonus(r) === 1);
+  const q = createRun(8);
+  q.items = []; q.nextX = 1e9; q.nextItem = 1e9;
+  q.sharks.push({ id: 701, x: q.x + 6, lane: 2, speed: 6, done: false });
+  let n2 = 0;
+  for (let i = 0; i < 600; i++) for (const e of stepRun(q, {}, DT)) if (e === 'near') n2++;
+  check('esquive de un carril entero no es rasante', !q.dead && n2 === 0);
+}
+{
+  // recoger ítems
+  const r = createRun(3);
+  r.items = [{ id: 1, kind: 'golden', x: r.x + 1, lane: 1, taken: false }];
+  let got = '';
+  for (let i = 0; i < 60; i++) for (const e of stepRun(r, {}, DT)) if (e.startsWith('item:')) got = e;
+  check('agarrar un ítem en tu carril', got === 'item:golden');
 }
 process.exit(ok ? 0 : 1);

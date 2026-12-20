@@ -4,6 +4,7 @@ import { createEndlessLevel } from './endless.js';
 import { buildWorld } from './city.js';
 import { angleAt, createDog, placeOn, stepDog } from './physics.js';
 import { createAudio } from '../../shared/audio.js';
+import { COMBO, createCombo, isGolden, milestoneBonus, missBone, multOf, takeBone } from './combo.js';
 import { loadBest, saveBest } from '../../shared/record.js';
 import { store } from '../../shared/store.js';
 import { createCurtain } from '../../shared/curtain.js';
@@ -12,6 +13,13 @@ import { setupRenderer, addEnvironment, disposeEnvironment, createSun, followSun
 const STEP = 1 / 120;
 const DOG_Z = 0.5;
 const BEST_KEY = 'doggy-adventures:dachshund-jump:best';
+const CSS = `
+.dj-pop{position:absolute;z-index:5;pointer-events:none;font-weight:800;font-size:22px;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.55);transform:translate(-50%,-50%);animation:dj-up 1s ease-out forwards;white-space:nowrap}
+.dj-pop.gold{color:#ffd23f;font-size:28px}.dj-pop.big{color:#7dffb0;font-size:30px}.dj-pop.bad{color:#ff8a8a;font-size:18px}
+@keyframes dj-up{0%{opacity:0;margin-top:0;scale:.6}15%{opacity:1;scale:1.15}100%{opacity:0;margin-top:-70px;scale:1}}
+.dj-combo{position:absolute;top:84px;left:50%;transform:translateX(-50%);z-index:4;pointer-events:none;padding:4px 14px;border-radius:20px;background:rgba(0,0,0,.45);color:#fff;font-weight:800;font-size:18px;transition:transform .15s,opacity .2s}
+.dj-combo b{color:#ffd23f}.dj-combo.hot{background:rgba(255,120,0,.65);transform:translateX(-50%) scale(1.1)}
+`;
 
 export function start(container, { exit }) {
   let level = createEndlessLevel();
@@ -50,6 +58,7 @@ export function start(container, { exit }) {
       </div>
     </div>
     <div class="hud-center" data-msg></div>
+    <div class="dj-combo" data-combo style="opacity:0"></div>
     <div class="touch">
       <div><button data-k="left">◀</button><button data-k="right">▶</button></div>
       <button data-k="jump" class="jump">SALTAR</button>
@@ -57,6 +66,9 @@ export function start(container, { exit }) {
     <div class="hud-hint">← → o A D para caminar · ESPACIO para saltar · M sonido · ESC menú</div>`;
   container.appendChild(hud);
   const $ = (s) => hud.querySelector(s);
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  hud.appendChild(style);
   const curtain = createCurtain(container); // se cierra al perder, se abre al volver a empezar
 
   // ---------- estado ----------
@@ -67,6 +79,34 @@ export function start(container, { exit }) {
   let score = 0; // huesos de esta carrera
   let best = loadBest(BEST_KEY); // récord guardado
   let newRecord = false; // ¿esta carrera lo rompió?
+  let combo = createCombo(); // racha de huesos y bonus de edificios
+  let decoIdx = 0; // próximo hueso por decorar (los dorados brillan)
+  // brillo dorado para los huesos especiales: sprite que siempre mira a la cámara
+  const glowTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,230,120,1)');
+    gr.addColorStop(0.45, 'rgba(255,190,40,.55)');
+    gr.addColorStop(1, 'rgba(255,170,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const glowMat = new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false });
+
+  // texto flotante sobre un punto del mundo
+  function popup(text, wx, wy, cls = '') {
+    const v = new THREE.Vector3(wx, wy, DOG_Z).project(camera);
+    const el = document.createElement('div');
+    el.className = `dj-pop ${cls}`;
+    el.textContent = text;
+    el.style.left = `${(v.x * 0.5 + 0.5) * 100}%`;
+    el.style.top = `${(-v.y * 0.5 + 0.5) * 100}%`;
+    hud.appendChild(el);
+    el.addEventListener('animationend', () => el.remove());
+  }
   let raf = 0;
   let stepTimer = 0;
   const dog = createDog(level);
@@ -93,6 +133,8 @@ export function start(container, { exit }) {
     placeOn(dog, level, 0, -level.buildings[0].w / 4, t);
     score = 0;
     newRecord = false;
+    combo = createCombo();
+    decoIdx = 0;
     cam.x = dog.x + 3;
     cam.y = dog.y + 1.5;
     state = 'playing';
@@ -189,16 +231,41 @@ export function start(container, { exit }) {
           stepTimer = 0.18;
         }
       }
-      // huesos: cada uno vale un punto
+      // huesos: 1 punto (dorado: 5), multiplicado por la racha
       for (const b of level.bones) {
-        if (b.taken || Math.abs(dog.x - b.x) > 2) continue;
-        if (Math.hypot(dog.x - b.x, dog.y + 0.6 - b.y) < 1.3) {
+        if (b.taken) continue;
+        const dx = dog.x - b.x;
+        if (dx > 2) {
+          if (!b.missed) {
+            b.missed = true; // lo dejó atrás: se corta la racha
+            if (missBone(combo)) popup('Racha perdida', dog.x, dog.y + 2.5, 'bad');
+          }
+          continue;
+        }
+        if (dx < -2) continue;
+        if (Math.hypot(dx, dog.y + 0.6 - b.y) < 1.3) {
           b.taken = true;
           if (b.mesh) b.mesh.visible = false;
-          score += 1;
-          store.addCoins(1); // cada hueso es también una moneda para la tienda
-          audio.play('bone');
+          const golden = isGolden(level.bones.indexOf(b));
+          const r = takeBone(combo, golden);
+          score += r.points;
+          store.addCoins(golden ? COMBO.goldPoints : 1); // cada hueso es también una moneda para la tienda
+          audio.play(golden ? 'golden' : 'bone');
+          popup(`+${r.points}`, b.x, b.y + 1, golden ? 'gold' : '');
+          if (r.up) {
+            popup(`x${r.mult}`, dog.x, dog.y + 3, 'big');
+            audio.play('power');
+          }
         }
+      }
+      // bonus cada tantos edificios
+      const bonus = milestoneBonus(combo, dog.checkpoint);
+      if (bonus) {
+        score += bonus;
+        store.addCoins(bonus);
+        audio.play('cheer');
+        popup(`¡Edificio ${dog.checkpoint + 1}!`, dog.x, dog.y + 4, 'big');
+        popup(`+${bonus}`, dog.x, dog.y + 3, 'gold');
       }
     }
   }
@@ -228,6 +295,17 @@ export function start(container, { exit }) {
     cam.x += (dog.x + 3 * dog.dir - cam.x) * k;
     cam.y += (Math.max(dog.y, 9) + 1.5 - cam.y) * k;
     world.update(cam.x, t);
+    while (decoIdx < level.bones.length && level.bones[decoIdx].mesh) {
+      const b = level.bones[decoIdx];
+      if (isGolden(decoIdx)) {
+        b.mesh.scale.setScalar(1.4);
+        const glow = new THREE.Sprite(glowMat);
+        glow.scale.setScalar(3.4);
+        glow.position.z = -0.1;
+        b.mesh.add(glow);
+      }
+      decoIdx++;
+    }
     followSun(sun, cam.x, cam.y - 2);
     const dist = Math.min(60, Math.max(21, 32 / camera.aspect));
     camera.position.set(cam.x, cam.y + 1.5, dist);
@@ -240,22 +318,29 @@ export function start(container, { exit }) {
   let lastHud = '';
   function updateHud() {
     const shownBest = Math.max(best, score);
-    const sig = `${state}|${score}|${shownBest}|${dog.checkpoint}|${newRecord}|${store.coins()}`;
+    const sig = `${state}|${combo.streak}|${score}|${shownBest}|${dog.checkpoint}|${newRecord}|${store.coins()}`;
     if (sig === lastHud) return;
     lastHud = sig;
     $('[data-score]').textContent = score;
     $('[data-coins]').innerHTML = `<span class="coin"></span>${store.coins()}`;
     $('[data-best]').textContent = `🏆 Récord ${shownBest}`;
     $('[data-progress]').textContent = `Edificio ${dog.checkpoint + 1}`;
+    const cb = $('[data-combo]');
+    const mult = multOf(combo.streak);
+    cb.style.opacity = state === 'playing' && combo.streak >= 2 ? 1 : 0;
+    cb.classList.toggle('hot', mult > 1);
+    cb.innerHTML = `<span>Racha</span> <b>${combo.streak}</b>${mult > 1 ? ` · <b>x${mult}</b>` : ''}`;
     let msg = '';
     if (state === 'ready') {
       msg = `<h1>Perro salchicha en la ciudad</h1>
         <p>Cada hueso es un punto. Los edificios no se terminan nunca.</p>
+        <p class="dim">Los dorados valen 5 y una racha de huesos seguidos multiplica los puntos.</p>
         <p class="dim">Si caés a la calle, empezás de nuevo. ¿Podés romper tu récord${best ? ` de ${best}` : ''}?</p>
         <p class="dim">Apretá ESPACIO para empezar</p>`;
     } else if (state === 'dead') {
       msg = `<h1>${newRecord ? '¡Nuevo récord!' : '¡A la calle!'}</h1>
         <p>${score} ${score === 1 ? 'hueso' : 'huesos'} · récord ${best}</p>
+        <p class="dim">Mejor racha: ${combo.bestStreak}</p>
         <p class="dim">Volvés al comienzo…</p>`;
     }
     $('[data-msg]').innerHTML = msg;
@@ -282,6 +367,8 @@ export function start(container, { exit }) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', resize);
+      glowTex.dispose();
+      glowMat.dispose();
       audio.dispose();
       world.dispose();
       disposeEnvironment(scene);

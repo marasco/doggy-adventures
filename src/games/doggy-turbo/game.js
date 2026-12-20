@@ -1,6 +1,7 @@
 import { createAudio } from '../../shared/audio.js';
 import { loadBest, saveBest } from '../../shared/record.js';
 import { store } from '../../shared/store.js';
+import { dogLook, drawHeadGear, drawBodyGear } from '../../shared/dog2d.js';
 import { createRun, stepRun, hAt, hRaw, slopeAt, cruise, CFG } from './turbo.js';
 
 const BEST_KEY = 'doggy-adventures:turbo:best';
@@ -9,6 +10,7 @@ const VIEW_H = 13; // unidades visibles a lo alto
 const TAU = Math.PI * 2;
 
 export function start(container, { exit }) {
+  const L = dogLook(); // perro y disfraz de la tienda
   const canvas = document.createElement('canvas');
   canvas.className = 'game-canvas';
   container.appendChild(canvas);
@@ -26,6 +28,7 @@ export function start(container, { exit }) {
       <div class="hud-stats"><span data-rings>🦴 0</span><span data-speed>⚡ 0</span><button class="mute" data-mute title="Sonido (M)">🔊</button></div>
     </div>
     <div class="hud-center" data-msg></div>
+    <div data-tb-status style="position:absolute;left:50%;top:64px;transform:translateX(-50%);display:flex;gap:8px;font-weight:700;font-size:14px;pointer-events:none;text-shadow:0 1px 3px #000"></div>
     <div class="touch">
       <div><button data-k="left">◀</button><button data-k="right">▶</button></div>
       <div><button data-k="down" class="jump" style="background:#4dd0ff77">RODAR</button><button data-k="jump" class="jump">SALTAR</button></div>
@@ -70,8 +73,16 @@ export function start(container, { exit }) {
   canvas.addEventListener('pointerdown', begin);
 
   const SFX = { jump: 'jump', bone: 'bone', hurt: 'yelp', die: 'yelp', fall: 'fall', spring: 'jump', pad: 'hover', kill: 'meow', roll: 'click', loop: 'coin' };
+  const pops = []; // textos que flotan en la pantalla
+  const pop = (text, color = '#ffd34a') => pops.push({ text, color, t: 0 });
   function handleEvents() {
     for (const ev of g.events) {
+      if (ev.name === 'combo') { store.addCoins(ev.bonus); audio.play('point'); pop(`¡Combo x${ev.n}!`, '#ff7ac0'); pop(`+${ev.bonus} 🦴`, '#ffffff'); }
+      else if (ev.name === 'shieldBreak') { audio.play('boom'); shake = 0.3; pop('¡El escudo te salvó!', '#8fd0ff'); }
+      else if (ev.name === 'item') {
+        audio.play('power');
+        pop(ev.kind === 'shield' ? '¡Escudo!' : ev.kind === 'star' ? '¡Estrella turbo!' : '¡Imán de huesos!', ev.kind === 'shield' ? '#8fd0ff' : ev.kind === 'star' ? '#ffe45a' : '#ff8a8a');
+      }
       if (SFX[ev.name]) audio.play(SFX[ev.name]);
       if (ev.name === 'bone') store.addCoins(1);
       if (ev.name === 'hurt' || ev.name === 'die') shake = 0.35;
@@ -212,9 +223,39 @@ export function start(container, { exit }) {
     ctx.restore();
   }
 
+  const ITEM_COL = { shield: '#5ab8ff', star: '#ffd93a', magnet: '#ff5a5a' };
+  function drawItem(it) {
+    const x = sx(it.x), y = sy(it.y + Math.sin(g.t * 4 + it.x) * 0.15), k = S * 0.5;
+    ctx.save(); ctx.translate(x, y);
+    const glow = ctx.createRadialGradient(0, 0, k * 0.2, 0, 0, k * 1.6);
+    glow.addColorStop(0, ITEM_COL[it.kind] + 'aa'); glow.addColorStop(1, ITEM_COL[it.kind] + '00');
+    ctx.fillStyle = glow; ellipse(0, 0, k * 1.6, k * 1.6); ctx.fill();
+    ctx.lineJoin = 'round';
+    if (it.kind === 'star') {
+      ctx.rotate(Math.sin(g.t * 3) * 0.2);
+      ctx.fillStyle = '#ffd93a'; ctx.strokeStyle = '#c98a00'; ctx.lineWidth = k * 0.12;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? k * 0.45 : k * 1.0, a = -Math.PI / 2 + (i * Math.PI) / 5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (it.kind === 'shield') {
+      ctx.fillStyle = '#5ab8ff'; ctx.strokeStyle = '#1d6fb8'; ctx.lineWidth = k * 0.12;
+      ctx.beginPath(); ctx.moveTo(0, -k); ctx.quadraticCurveTo(k * 0.95, -k * 0.8, k * 0.85, 0); ctx.quadraticCurveTo(k * 0.6, k * 0.7, 0, k * 1.05); ctx.quadraticCurveTo(-k * 0.6, k * 0.7, -k * 0.85, 0); ctx.quadraticCurveTo(-k * 0.95, -k * 0.8, 0, -k); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff88'; ellipse(-k * 0.25, -k * 0.3, k * 0.14, k * 0.3, 0.3); ctx.fill();
+    } else {
+      ctx.strokeStyle = '#d83a3a'; ctx.lineWidth = k * 0.42; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.arc(0, k * 0.1, k * 0.6, Math.PI, 0); ctx.lineTo(k * 0.6, k * 0.65); ctx.moveTo(-k * 0.6, k * 0.1); ctx.lineTo(-k * 0.6, k * 0.65); ctx.stroke();
+      ctx.fillStyle = '#f2f2f2'; ctx.fillRect(-k * 0.81, k * 0.5, k * 0.42, k * 0.3); ctx.fillRect(k * 0.39, k * 0.5, k * 0.42, k * 0.3);
+    }
+    ctx.restore();
+  }
+
   function objects() {
     const w = g.w;
     for (const b of w.bones) { if (b.got || b.x < cam.x - 14 || b.x > cam.x + 24) continue; bone(sx(b.x), sy(b.y + Math.sin(g.t * 5 + b.x) * 0.06), Math.sin(g.t * 3 + b.x) * 0.25, 1); }
+    for (const it of w.items) {
+      if (it.got || it.x < cam.x - 14 || it.x > cam.x + 24) continue;
+      drawItem(it);
+    }
     for (const s of g.scatter) bone(sx(s.x), sy(s.y), s.life * 8, 1, Math.min(1, s.life * 2));
     for (const pd of w.pads) {
       if (pd.x < cam.x - 12 || pd.x > cam.x + 24) continue;
@@ -274,10 +315,10 @@ export function start(container, { exit }) {
   // ---------- doggy ----------
   function dogBody(p, speed, ghost = 0) {
     const ph = p.anim;
-    ctx.fillStyle = '#b3622c';
+    ctx.fillStyle = L.base;
     if (ghost) ctx.globalAlpha = ghost;
     // cola
-    ctx.strokeStyle = '#8a4418'; ctx.lineWidth = S * 0.13; ctx.lineCap = 'round';
+    ctx.strokeStyle = L.tail || L.c(-0.22); ctx.lineWidth = S * 0.13; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-S * 0.55, S * 0.66); ctx.quadraticCurveTo(-S * 0.95, S * 0.78, -S * 0.9, S * (0.98 + Math.sin(ph * 2) * 0.06)); ctx.stroke();
     // patas
     if (speed > 13) {
@@ -292,36 +333,39 @@ export function start(container, { exit }) {
       for (const [bx, off] of [[-0.35, 0], [0.38, Math.PI], [-0.22, Math.PI * 0.5], [0.5, Math.PI * 1.5]]) {
         const sw = Math.sin(ph + off), lift = Math.max(0, Math.cos(ph + off));
         const fx = bx * S + sw * S * 0.3, fy = S * (0.1 + lift * 0.12);
-        ctx.strokeStyle = '#8a4418'; ctx.lineWidth = S * 0.12;
+        ctx.strokeStyle = L.c(-0.22); ctx.lineWidth = S * 0.12;
         ctx.beginPath(); ctx.moveTo(bx * S, S * 0.55); ctx.lineTo(fx, fy + S * 0.08); ctx.stroke();
         ctx.fillStyle = '#e8365d'; ellipse(fx + S * 0.05, fy, S * 0.16, S * 0.09); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.fillRect(fx - S * 0.03, fy - S * 0.03, S * 0.14, S * 0.04);
       }
     }
     // cuerpo largo (salchicha)
-    ctx.fillStyle = '#b3622c'; ellipse(0, S * 0.62, S * 0.62, S * 0.24); ctx.fill();
-    ctx.fillStyle = '#d8955a'; ellipse(S * 0.02, S * 0.52, S * 0.5, S * 0.1); ctx.fill();
+    ctx.save(); ctx.scale(1, -1); drawBodyGear(ctx, L, 0, -S * 0.62, S * 0.62, S * 0.24, false); ctx.restore();
+    ctx.fillStyle = L.base; ellipse(0, S * 0.62, S * 0.62, S * 0.24); ctx.fill();
+    ctx.fillStyle = L.belly; ellipse(S * 0.02, S * 0.52, S * 0.5, S * 0.1); ctx.fill();
     // cabeza
-    ctx.fillStyle = '#b3622c'; ellipse(S * 0.62, S * 0.8, S * 0.27, S * 0.23); ctx.fill();
-    ctx.fillStyle = '#d8955a'; ellipse(S * 0.9, S * 0.72, S * 0.22, S * 0.12); ctx.fill();
-    ctx.fillStyle = '#16121c'; ellipse(S * 1.08, S * 0.76, S * 0.07, S * 0.06); ctx.fill();
+    ctx.save(); ctx.scale(1, -1); drawBodyGear(ctx, L, 0, -S * 0.62, S * 0.62, S * 0.24, true); ctx.restore();
+    ctx.fillStyle = L.base; ellipse(S * 0.62, S * 0.8, S * 0.27, S * 0.23); ctx.fill();
+    ctx.fillStyle = L.belly; ellipse(S * 0.9, S * 0.72, S * 0.22, S * 0.12); ctx.fill();
+    ctx.fillStyle = L.nose; ellipse(S * 1.08, S * 0.76, S * 0.07, S * 0.06); ctx.fill();
     ctx.fillStyle = '#fff'; ellipse(S * 0.72, S * 0.86, S * 0.09, S * 0.1); ctx.fill();
     ctx.fillStyle = '#111'; ellipse(S * 0.75, S * 0.86, S * 0.045, S * 0.06); ctx.fill();
     // diadema roja y oreja que vuela
     ctx.fillStyle = '#e8365d'; ctx.save(); ctx.translate(S * 0.6, S * 0.95); ctx.rotate(-0.25); ctx.fillRect(-S * 0.26, -S * 0.04, S * 0.5, S * 0.09); ctx.restore();
     ctx.fillStyle = '#e8365d'; ctx.beginPath(); ctx.moveTo(S * 0.38, S * 0.96); ctx.lineTo(S * 0.08, S * 1.04 + Math.sin(ph * 3) * S * 0.05); ctx.lineTo(S * 0.38, S * 0.9); ctx.fill();
-    ctx.fillStyle = '#6a3315'; ctx.save(); ctx.translate(S * 0.5, S * 0.78); ctx.rotate(0.35 + Math.min(0.8, speed / 30) + Math.sin(ph * 3) * 0.1); ellipse(-S * 0.1, -S * 0.02, S * 0.25, S * 0.1); ctx.fill(); ctx.restore();
+    ctx.fillStyle = L.c(-0.45); ctx.save(); ctx.translate(S * 0.5, S * 0.78); ctx.rotate(0.35 + Math.min(0.8, speed / 30) + Math.sin(ph * 3) * 0.1); ellipse(-S * 0.1, -S * 0.02, S * 0.25, S * 0.1); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.scale(1, -1); drawHeadGear(ctx, L, S * 0.62, -S * 0.84, S * 0.3, ph); ctx.restore();
     ctx.globalAlpha = 1;
   }
   function dogBall(p, ghost = 0) {
     ctx.save(); ctx.translate(0, S * 0.45); ctx.rotate(-p.anim * 2.4);
     if (ghost) ctx.globalAlpha = ghost;
-    ctx.fillStyle = '#8a4418'; ellipse(0, 0, S * 0.46, S * 0.46); ctx.fill();
-    ctx.fillStyle = '#b3622c'; ellipse(0, 0, S * 0.38, S * 0.38); ctx.fill();
-    ctx.strokeStyle = '#e8c08a'; ctx.lineWidth = S * 0.09; ctx.lineCap = 'round';
+    ctx.fillStyle = L.c(-0.22); ellipse(0, 0, S * 0.46, S * 0.46); ctx.fill();
+    ctx.fillStyle = L.base; ellipse(0, 0, S * 0.38, S * 0.38); ctx.fill();
+    ctx.strokeStyle = L.belly; ctx.lineWidth = S * 0.09; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(0, 0, S * 0.24, 0.3, 2.2); ctx.stroke();
     ctx.strokeStyle = '#e8365d'; ctx.lineWidth = S * 0.08; ctx.beginPath(); ctx.arc(0, 0, S * 0.31, 3.4, 5.2); ctx.stroke();
-    ctx.fillStyle = '#6a3315'; ellipse(S * 0.2, -S * 0.22, S * 0.14, S * 0.07, 0.6); ctx.fill();
+    ctx.fillStyle = L.c(-0.45); ellipse(S * 0.2, -S * 0.22, S * 0.14, S * 0.07, 0.6); ctx.fill();
     ctx.restore();
     ctx.globalAlpha = 1;
   }
@@ -357,8 +401,27 @@ export function start(container, { exit }) {
     objects();
     // estela cuando va muy rápido o con el impulso
     if (!g.dead && (g.boostT > 0 || spd > 18)) for (let i = 3; i >= 1; i--) drawDog(i * Math.max(0.5, spd * 0.03), 0.12 + (3 - i) * 0.04);
-    const blink = p.invuln > 0 && Math.floor(g.t * 14) % 2 === 0;
+    const blink = p.invuln > 0 && g.starT <= 0 && Math.floor(g.t * 14) % 2 === 0;
+    const px = sx(p.x), py = sy(p.y + 0.5);
+    if (g.starT > 0 && !g.dead) { // estrella: aura de arcoíris (parpadea cuando se acaba)
+      if (g.starT > 1.5 || Math.floor(g.t * 10) % 2 === 0) {
+        const hue = (g.t * 360) % 360;
+        const aura = ctx.createRadialGradient(px, py, S * 0.3, px, py, S * 1.7);
+        aura.addColorStop(0, `hsla(${hue},100%,65%,0.55)`); aura.addColorStop(1, `hsla(${(hue + 120) % 360},100%,60%,0)`);
+        ctx.fillStyle = aura; ellipse(px, py, S * 1.7, S * 1.7); ctx.fill();
+      }
+    }
+    if (g.magnetT > 0 && !g.dead) {
+      ctx.strokeStyle = '#ff6a6a55'; ctx.lineWidth = S * 0.08;
+      for (let i = 0; i < 2; i++) { const r = ((g.t * 1.5 + i * 0.5) % 1); ctx.globalAlpha = 1 - r; ellipse(px, py, S * (0.8 + r * 2.4), S * (0.8 + r * 2.4)); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
     if (!blink) drawDog();
+    if (g.shield && !g.dead) {
+      ctx.fillStyle = '#6fc4ff2a'; ctx.strokeStyle = '#8fd0ffcc'; ctx.lineWidth = S * 0.07;
+      const pulse = 1 + Math.sin(g.t * 6) * 0.04;
+      ellipse(px, py, S * 1.15 * pulse, S * 1.15 * pulse); ctx.fill(); ctx.stroke();
+    }
     // rayas de velocidad
     if (spd > 15 && !g.dead) {
       ctx.strokeStyle = '#ffffff66'; ctx.lineWidth = 2;
@@ -368,14 +431,38 @@ export function start(container, { exit }) {
       }
     }
     ctx.restore();
+    // textos flotantes
+    ctx.textAlign = 'center'; ctx.font = `800 ${Math.round(S * 0.7)}px system-ui, sans-serif`; ctx.lineWidth = 5; ctx.strokeStyle = '#000000aa';
+    for (let i = pops.length - 1; i >= 0; i--) {
+      const q = pops[i]; q.t += 1 / 60;
+      if (q.t > 1.3) { pops.splice(i, 1); continue; }
+      const k = pops.length - 1 - i;
+      ctx.globalAlpha = Math.min(1, (1.3 - q.t) * 2.5); ctx.fillStyle = q.color;
+      const yy = H * 0.3 - q.t * S * 0.8 + k * S * 0.8;
+      ctx.strokeText(q.text, W * 0.5, yy); ctx.fillText(q.text, W * 0.5, yy);
+    }
+    ctx.globalAlpha = 1;
     if (p.invuln > 0 && p.hurt > 0) { ctx.fillStyle = `rgba(255,60,60,${p.hurt * 0.3})`; ctx.fillRect(0, 0, W, H); }
   }
 
   // ---------- HUD ----------
-  let lastHud = '';
+  let lastHud = '', lastStatus = '';
   function updateHud() {
     const d = Math.floor(g.dist);
     const sp = Math.round((g.p.loop || g.p.grounded ? g.p.gsp : g.p.vx) * 3.6);
+    const stSig = `${g.shield}|${Math.ceil(g.starT)}|${Math.ceil(g.magnetT)}|${g.combo}|${g.dead}`;
+    if (stSig !== lastStatus) {
+      lastStatus = stSig;
+      const chip = (c, a, b) => `<span style="background:${c};padding:3px 10px;border-radius:12px">${a}${b ?? ''}</span>`;
+      const chips = [];
+      if (!g.dead) {
+        if (g.combo >= 2) chips.push(chip('#c2185b', '🔥 Combo x', g.combo));
+        if (g.shield) chips.push(chip('#1e78c8', '🛡️ Escudo'));
+        if (g.starT > 0) chips.push(chip('#b88a00', '⭐ Estrella ', `${Math.ceil(g.starT)}s`));
+        if (g.magnetT > 0) chips.push(chip('#b23030', '🧲 Imán ', `${Math.ceil(g.magnetT)}s`));
+      }
+      $('[data-tb-status]').innerHTML = chips.join('');
+    }
     const sig = `${started}|${d}|${g.rings}|${sp}|${best}|${g.over}|${g.dead}`;
     if (sig === lastHud) return;
     lastHud = sig;
@@ -384,8 +471,8 @@ export function start(container, { exit }) {
     $('[data-rings]').textContent = `🦴 ${g.rings}`;
     $('[data-speed]').textContent = `⚡ ${sp} km/h`;
     let msg = '';
-    if (!started) msg = `<h1>Doggy Turbo</h1><p>¡Corré a toda velocidad! Saltá los pozos, subí por los rulos y pisá a los gatos.</p><p class="dim">Si te pegan perdés los huesos que juntaste; sin huesos, perdés la carrera.</p><p class="dim">Apretá una tecla o tocá la pantalla para empezar</p>`;
-    else if (g.over) msg = `<h1>${d} m</h1><p>${d >= best && d > 0 ? '¡Nuevo récord!' : `Récord ${best} m`}</p>`;
+    if (!started) msg = `<h1>Doggy Turbo</h1><p>¡Corré a toda velocidad! Saltá los pozos, subí por los rulos y pisá a los gatos.</p><p class="dim">Si te pegan perdés los huesos que juntaste; sin huesos, perdés la carrera.</p><p class="dim">Pisá gatos seguidos para armar combos que regalan huesos. Por el camino hay escudos, estrellas turbo e imanes.</p><p class="dim">Apretá una tecla o tocá la pantalla para empezar</p>`;
+    else if (g.over) msg = `<h1>${d} m</h1><p>${d >= best && d > 0 ? '¡Nuevo récord!' : `Récord ${best} m`}</p><p class="dim">${g.kills} gatos pisados · mejor combo x${Math.max(1, g.bestCombo)}</p>`;
     $('[data-msg]').innerHTML = msg;
   }
 

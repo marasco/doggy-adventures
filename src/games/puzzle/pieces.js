@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CFG } from './puzzle.js';
+import { bumpTexture } from '../../shared/quality.js';
 
 // Piezas de rompecabezas con lengüetas, apoyadas en el piso (vista desde arriba: la cara con el dibujo mira hacia +y).
 
@@ -67,8 +68,11 @@ export function pieceGeometry(piece, cols, rows, s = CFG.size) {
 }
 
 export function createPieceMeshes(puzzle, pictureTexture) {
-  const cap = new THREE.MeshStandardMaterial({ map: pictureTexture, roughness: 0.5, metalness: 0 });
-  const side = new THREE.MeshStandardMaterial({ color: 0xf3ead2, roughness: 0.8 });
+  // cartón impreso con un barniz suave y grano fino; el canto muestra el cartón
+  const grain = bumpTexture({ size: 128, scale: 48, octaves: 2, seed: 11, repeat: [4, 3] });
+  const cap = new THREE.MeshPhysicalMaterial({ map: pictureTexture, bumpMap: grain, bumpScale: 0.35, roughness: 0.5, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+  const edgeGrain = bumpTexture({ size: 64, scale: 20, seed: 13, repeat: [2, 2] });
+  const side = new THREE.MeshStandardMaterial({ color: 0xd9c9a3, roughness: 0.9, bumpMap: edgeGrain, bumpScale: 1 });
   const meshes = puzzle.pieces.map((p) => {
     const mesh = new THREE.Mesh(pieceGeometry(p, puzzle.cols, puzzle.rows, puzzle.size), [cap, side]);
     mesh.castShadow = true;
@@ -82,6 +86,8 @@ export function createPieceMeshes(puzzle, pictureTexture) {
     dispose() {
       meshes.forEach((m) => m.geometry.dispose());
       cap.dispose();
+      grain.dispose();
+      edgeGrain.dispose();
       side.dispose();
     },
   };

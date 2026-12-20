@@ -197,6 +197,32 @@ export function start(container, { exit }) {
   }
   const obsViews = new Map();
   const boneViews = new Map();
+  const itemViews = new Map();
+  const goldMat = mat(0xffc93c, { roughness: 0.25, metalness: 0.7, emissive: 0xaa7a10, emissiveIntensity: 0.5 });
+  const magnetMat = mat(0xe03a3a, { roughness: 0.4, metalness: 0.4 });
+  const shieldMat = mat(0x4fb4ff, { roughness: 0.2, emissive: 0x2a7fd0, emissiveIntensity: 0.6, transparent: true, opacity: 0.85 });
+  const glowRing = own(new THREE.TorusGeometry(0.62, 0.05, 8, 24));
+  function buildItem(kind) {
+    const g = new THREE.Group();
+    if (kind === 'golden') {
+      const shaft = new THREE.Mesh(boneShaft, goldMat); shaft.rotation.z = Math.PI / 2; g.add(shaft);
+      for (const sx of [-1, 1]) for (const sz of [-0.09, 0.09]) { const k = new THREE.Mesh(boneKnob, goldMat); k.position.set(sx * 0.3, 0, sz); g.add(k); }
+      g.scale.setScalar(2.1);
+    } else if (kind === 'magnet') {
+      const arc = new THREE.Mesh(own(new THREE.TorusGeometry(0.34, 0.12, 10, 18, Math.PI)), magnetMat); g.add(arc);
+      for (const sx of [-1, 1]) { const tip = new THREE.Mesh(own(new THREE.BoxGeometry(0.24, 0.3, 0.24)), mat(0xf2f2f2)); tip.position.set(sx * 0.34, -0.12, 0); g.add(tip); }
+      g.scale.setScalar(1.3);
+    } else {
+      const sh = new THREE.Mesh(own(new THREE.SphereGeometry(0.5, 16, 12)), shieldMat); g.add(sh);
+      g.scale.setScalar(1.1);
+    }
+    const ring = new THREE.Mesh(glowRing, own(new THREE.MeshBasicMaterial({ color: kind === 'golden' ? 0xffd34a : kind === 'magnet' ? 0xff6a6a : 0x8fd0ff, transparent: true, opacity: 0.6 })));
+    ring.rotation.x = Math.PI / 2; ring.scale.setScalar(1 / g.scale.x); g.add(ring);
+    return g;
+  }
+  // burbuja del escudo alrededor de doggy
+  const bubble = new THREE.Mesh(own(new THREE.SphereGeometry(1.6, 20, 14)), own(new THREE.MeshBasicMaterial({ color: 0x6fc4ff, transparent: true, opacity: 0.22, depthWrite: false })));
+  bubble.visible = false; scene.add(bubble);
 
   // ---------- doggy ----------
   const dachshund = createDachshund(store.equipped(), store.dog());
@@ -253,6 +279,8 @@ export function start(container, { exit }) {
     </div>
     <div class="danger"><span>👮 Gato policía</span><i><b data-danger></b></i></div>
     <div class="hud-center" data-msg></div>
+    <div data-pk-status style="position:absolute;left:50%;top:64px;transform:translateX(-50%);display:flex;gap:8px;font-weight:700;font-size:14px;pointer-events:none;text-shadow:0 1px 3px #000"></div>
+    <div data-pk-toast style="position:absolute;left:50%;top:34%;transform:translateX(-50%);font-weight:800;font-size:26px;color:#ffd34a;text-shadow:0 2px 6px #000;pointer-events:none;opacity:0;transition:opacity .25s"></div>
     <div class="hud-hint">← → carriles · ↑ / ESPACIO saltar · ↓ agacharse · en el celular, deslizá el dedo · M sonido · ESC menú</div>`;
   container.appendChild(hud);
   const $ = (s) => hud.querySelector(s);
@@ -277,9 +305,13 @@ export function start(container, { exit }) {
   function clearViews() {
     for (const v of obsViews.values()) scene.remove(v);
     for (const v of boneViews.values()) scene.remove(v);
+    for (const v of itemViews.values()) scene.remove(v);
+    itemViews.clear();
     for (const v of chunks.values()) scene.remove(v);
     obsViews.clear(); boneViews.clear(); chunks.clear();
   }
+  let toastT = 0;
+  function toast(text) { const el = $('[data-pk-toast]'); el.textContent = text; el.style.opacity = '1'; toastT = 1.4; }
   function newRun() {
     curtain.open();
     commitRecord();
@@ -348,6 +380,16 @@ export function start(container, { exit }) {
       else if (ev === 'slide') audio.play('hover');
       else if (ev === 'land') audio.play('land');
       else if (ev === 'bone') { store.addCoins(1); audio.play('bone'); }
+      else if (ev === 'multUp') { audio.play('point'); toast(`¡Racha x${run.mult}!`); }
+      else if (ev === 'comboEnd') { /* la racha se apagó */ }
+      else if (ev === 'item') {
+        const k = run.lastItem.kind;
+        if (k === 'golden') { store.addCoins(5); audio.play('golden'); toast('¡Hueso dorado!'); }
+        else if (k === 'magnet') { audio.play('power'); toast('¡Imán de huesos!'); }
+        else { audio.play('power'); toast('¡Escudo!'); }
+      }
+      else if (ev === 'shieldBreak') { audio.play('boom'); toast('¡El escudo te salvó!'); if (run.lastHit) launch(run.lastHit.id); }
+      else if (ev === 'milestone') { audio.play('cheer'); toast(`¡${run.milestones * CFG.milestone} metros!`); }
       else if (ev === 'stumble') { audio.play('yelp'); if (run.lastHit) launch(run.lastHit.id); }
       else if (ev === 'crash' || ev === 'fell' || ev === 'caught') die(ev);
     }
@@ -409,6 +451,16 @@ export function start(container, { exit }) {
       v.position.set(o.lane * LANE_W, 0, -o.s);
     }
     for (const [id, v] of obsViews) if (!alive.has(id)) { scene.remove(v); obsViews.delete(id); }
+    const aliveI = new Set();
+    for (const it of run.items) {
+      if (it.got || it.s > run.s + AHEAD) continue;
+      aliveI.add(it.id);
+      let v = itemViews.get(it.id);
+      if (!v) { v = buildItem(it.kind); scene.add(v); itemViews.set(it.id, v); }
+      v.position.set(it.lane * LANE_W, it.y + 0.2 + Math.sin(t * 3 + it.id) * 0.15, -it.s);
+      v.rotation.y = t * 2.5;
+    }
+    for (const [id, v] of itemViews) if (!aliveI.has(id)) { scene.remove(v); itemViews.delete(id); }
     const aliveB = new Set();
     for (const b of run.bones) {
       if (b.got || b.s > run.s + AHEAD) continue;
@@ -439,6 +491,9 @@ export function start(container, { exit }) {
       vy: run.vy,
       time: t,
     });
+    bubble.visible = run.shield && !dead;
+    if (bubble.visible) { bubble.position.set(run.x, run.y + 1.0, -run.s); bubble.scale.setScalar(1 + Math.sin(t * 6) * 0.04); }
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('[data-pk-toast]').style.opacity = '0'; }
     // gato policía: corre detrás de doggy, con la sirena prendida
     if (state === 'playing') { trail.push({ s: run.s, x: run.x, y: Math.max(0, run.y) }); while (trail.length > 2 && trail[1].s < run.s - 40) trail.shift(); }
     const cs = run.s - Math.max(0, run.gap);
@@ -468,12 +523,25 @@ export function start(container, { exit }) {
     sun.target.updateMatrixWorld();
   }
 
-  let lastHud = '';
+  let lastHud = '', lastStatus = '';
   function updateHud() {
     const shownBest = Math.max(best, run.score);
     const danger = Math.max(0, Math.min(1, 1 - (run.gap - CFG.caughtGap) / (CFG.gap0 - CFG.caughtGap)));
     $('[data-danger]').style.width = `${Math.round(danger * 100)}%`;
     hud.classList.toggle('alert', state === 'playing' && run.gap < 5);
+    const mg = Math.ceil(run.magnet);
+    const stSig = `${state === 'playing'}|${run.mult}|${run.combo % CFG.comboStep}|${run.shield}|${mg}`;
+    if (stSig !== lastStatus) {
+      lastStatus = stSig;
+      const chips = [];
+      const chip = (c, a, b) => `<span style="background:${c};padding:3px 10px;border-radius:12px">${a}${b ?? ''}</span>`;
+      if (state === 'playing') {
+        if (run.mult > 1) chips.push(chip('#c2185b', '🔥 Racha x', run.mult));
+        if (run.shield) chips.push(chip('#1e78c8', '🛡️ Escudo'));
+        if (mg > 0) chips.push(chip('#b23030', '🧲 Imán ', `${mg}s`));
+      }
+      $('[data-pk-status]').innerHTML = chips.join('');
+    }
     const sig = `${state}|${run.score}|${shownBest}|${run.bonesGot}|${newRecord}|${store.coins()}`;
     if (sig === lastHud) return;
     lastHud = sig;
@@ -486,10 +554,11 @@ export function start(container, { exit }) {
       msg = `<h1>Parkour</h1>
         <p>Corré por las azoteas sin parar.</p>
         <p class="dim">← → cambian de carril · ↑ salta vallas y huecos · ↓ te agacha bajo las barras · esquivá paredes y autos. Si tropezás con una valla o una barra, el gato policía que te persigue se acerca: si te alcanza, perdés. Cada hueso es una moneda.${best ? ` (récord: ${best})` : ''}</p>
+        <p class="dim">Juntá huesos seguidos para subir la racha. El hueso dorado vale 5, el imán junta los huesos de alrededor y el escudo aguanta un choque.</p>
         <p class="dim">Apretá cualquier tecla (o tocá) para empezar</p>`;
     } else if (state === 'dead') {
       msg = `<h1>${newRecord ? '¡Nuevo récord!' : run.caught ? '¡Te atrapó el gato policía!' : run.fell ? '¡Te caíste!' : '¡Chocaste!'}</h1>
-        <p>${run.score} metros · ${run.bonesGot} huesos · récord ${best}</p>
+        <p>${run.score} metros · ${run.bonesGot} huesos · racha máxima x${run.bestMult} · récord ${best}</p>
         <p class="dim">Volvés al comienzo…</p>`;
     }
     $('[data-msg]').innerHTML = msg;

@@ -1,0 +1,16 @@
+// Textos de las mejoras extra (grupo 1)
+const L = (en, pt, fr, it, de, ru, ja, zh, ko, tr) => ({ en, pt, fr, it, de, ru, ja, zh, ko, tr });
+export default [
+  // Perro salchicha en la ciudad
+  ['Racha', L('Streak', 'Sequência', 'Série', 'Serie', 'Serie', 'Серия', '連続', '连击', '연속', 'Seri')],
+  ['Racha perdida', L('Streak lost', 'Sequência perdida', 'Série perdue', 'Serie persa', 'Serie verloren', 'Серия прервана', '連続ストップ', '连击中断', '연속 끊김', 'Seri bozuldu')],
+  ['¡Edificio {n}!', L('Building {n}!', 'Prédio {n}!', 'Immeuble {n} !', 'Edificio {n}!', 'Gebäude {n}!', 'Здание {n}!', 'ビル {n}！', '第 {n} 栋楼！', '건물 {n}!', '{n}. bina!')],
+  ['Mejor racha: {n}', L('Best streak: {n}', 'Melhor sequência: {n}', 'Meilleure série : {n}', 'Serie migliore: {n}', 'Beste Serie: {n}', 'Лучшая серия: {n}', '最高連続: {n}', '最高连击：{n}', '최고 연속: {n}', 'En iyi seri: {n}')],
+  ['Los dorados valen 5 y una racha de huesos seguidos multiplica los puntos.', L('Golden ones are worth 5, and a streak of bones in a row multiplies your points.', 'Os dourados valem 5 e uma sequência de ossos seguidos multiplica os pontos.', 'Les dorés valent 5 et une série d’os d’affilée multiplie les points.', 'Quelli dorati valgono 5 e una serie di ossa di fila moltiplica i punti.', 'Goldene zählen 5, und eine Serie von Knochen am Stück vervielfacht die Punkte.', 'Золотые стоят 5, а серия косточек подряд умножает очки.', '金の骨は5点。骨を連続で取ると得点が倍増します。', '金骨头值5分，连续吃骨头会让分数翻倍。', '황금 뼈다귀는 5점이고, 연속으로 모으면 점수가 배가 됩니다.', 'Altın olanlar 5 puan, art arda kemik toplamak puanları katlar.')],
+  // Cuerda floja
+  ['¡Justo!', L('Close call!', 'Foi por pouco!', 'Juste !', 'Per un pelo!', 'Knapp!', 'Впритык!', 'ギリギリ！', '好险！', '아슬아슬!', 'Ucu ucuna!')],
+  ['¡Racha de {n}!', L('{n} in a row!', '{n} seguidos!', '{n} d’affilée !', '{n} di fila!', '{n} am Stück!', '{n} подряд!', '{n}連続！', '连续 {n} 个！', '{n}연속!', 'Üst üste {n}!')],
+  ['¡Imparable!', L('Unstoppable!', 'Imparável!', 'Inarrêtable !', 'Inarrestabile!', 'Unaufhaltsam!', 'Не остановить!', '止まらない！', '势不可挡！', '멈출 수 없다!', 'Durdurulamaz!')],
+  ['Imparable', L('Unstoppable', 'Imparável', 'Inarrêtable', 'Inarrestabile', 'Unaufhaltsam', 'Неудержим', '無敵', '无敌', '무적', 'Durdurulamaz')],
+  ['Juntá pescados en lo alto del salto: el dorado te hace imparable. Cada 5 gatos seguidos el gordo retrocede.', L('Grab fish at the top of your jump: the golden one makes you unstoppable. Every 5 cats in a row, the fat cat falls back.', 'Pegue peixes no alto do pulo: o dourado deixa você imparável. A cada 5 gatos seguidos, o gordo recua.', 'Attrape les poissons en haut du saut : le doré te rend inarrêtable. Tous les 5 chats d’affilée, le gros chat recule.', 'Prendi i pesci in cima al salto: quello dorato ti rende inarrestabile. Ogni 5 gatti di fila il gatto grasso arretra.', 'Schnapp dir Fische am höchsten Punkt des Sprungs: der goldene macht dich unaufhaltsam. Alle 5 Katzen am Stück fällt der dicke Kater zurück.', 'Хватай рыбок в верхней точке прыжка: золотая делает тебя неудержимым. Каждые 5 котов подряд толстый кот отстаёт.', 'ジャンプの頂点で魚を取ろう。金の魚で無敵に！ネコを5匹連続で飛ぶと、太ったネコが後ろに下がります。', '在跳跃最高点吃鱼：金鱼会让你无敌。连续跳过5只猫，胖猫就会退后。', '점프 꼭대기에서 물고기를 잡으세요. 황금 물고기는 무적이 됩니다. 고양이를 5마리 연속 넘으면 뚱뚱한 고양이가 물러납니다.', 'Zıplamanın en tepesinde balık topla: altın olan seni durdurulamaz yapar. Üst üste 5 kedide şişman kedi geri çekilir.')],
+];

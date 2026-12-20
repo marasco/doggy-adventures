@@ -7,6 +7,7 @@ export const CFG = {
   slopeG: 22, rollSlope: 30, rollFriction: 0.6,
   loopR: 4, loopMin: 9, springV: 19, padBoost: 8, padMax: 30,
   invuln: 2, res: 0.25, bonesPerHit: 0,
+  comboWindow: 3, comboMax: 6, starTime: 6, magnetTime: 9, magnetR: 6.5, itemChance: 0.24, // novedades: combo de gatos, ítems
 };
 const RES = CFG.res;
 
@@ -21,6 +22,7 @@ export function createWorld(seed = 1) {
   const w = {
     seed, rng: mulberry32(seed), H: [], solid: [], cur: { x: 0, h: 0 }, difficulty: 0,
     bones: [], enemies: [], springs: [], pads: [], loops: [], spikes: [], decor: [],
+    items: [], rng2: mulberry32((seed * 7919 + 13) | 0), // azar aparte para los ítems: no cambia el terreno
   };
   const push = (h, solid = true) => { w.H.push(h); w.solid.push(solid); w.cur.x += RES; w.cur.h = h; };
   w.flat = (len, solid = true) => { const h = w.cur.h; for (let i = 0; i < Math.round(len / RES); i++) push(h, solid); };
@@ -157,7 +159,26 @@ function pieceEnemies(w, d) {
   decorate(w, x0, w.cur.x);
 }
 
+// ítem suelto sobre el piso de la pieza recién armada: escudo, estrella o imán
+function placeItem(w, x0, x1) {
+  if (w.rng2() > CFG.itemChance || x0 < 60) return;
+  const x = x0 + (x1 - x0) * (0.3 + w.rng2() * 0.4);
+  const r = w.rng2();
+  const kind = r < 0.4 ? 'shield' : r < 0.65 ? 'star' : 'magnet';
+  const h = hAt(w, x);
+  if (h == null) return;
+  if (w.enemies.some((e) => Math.abs(e.x - x) < 4) || w.spikes.some((s) => Math.abs(s.x - x) < 4) || w.loops.some((l) => Math.abs(l.x - x) < l.R + 4)) return;
+  if (w.springs.some((sp) => Math.abs(sp.x - x) < 3) || w.pads.some((pd) => Math.abs(pd.x - x) < 3)) return;
+  // el piso alrededor tiene que existir (nada de ítems al borde de un pozo)
+  if (hAt(w, x - 1.5) == null || hAt(w, x + 1.5) == null) return;
+  w.items.push({ kind, x, y: h + 1.0, got: false });
+}
 function addPiece(w) {
+  const x0 = w.cur.x;
+  addPieceBase(w);
+  placeItem(w, x0, w.cur.x);
+}
+function addPieceBase(w) {
   const d = clamp(w.cur.x / 2600, 0, 1);
   w.difficulty = d;
   const table = [
@@ -179,6 +200,7 @@ export function createRun(seed = (Math.random() * 2 ** 31) | 0) {
   return {
     w, t: 0, events: [], dead: false, deadT: 0, over: false,
     rings: 0, collected: 0, kills: 0, best: 0, dist: 0, boostT: 0,
+    combo: 0, comboT: 0, bestCombo: 0, shield: false, starT: 0, magnetT: 0, itemsGot: 0,
     p: { x: 4, y: 0, vx: 0, vy: 0, gsp: CFG.v0, grounded: true, ball: false, rolling: false, ang: 0, rot: 0, loop: null, invuln: 0, jumpPrev: false, buffer: 0, coyote: 0, cut: false, anim: 0, face: 1, hurt: 0 },
     scatter: [],
   };
@@ -188,7 +210,10 @@ const emit = (g, name, data) => g.events.push({ name, ...data });
 
 function hurt(g, from) {
   const p = g.p;
-  if (p.invuln > 0 || g.dead) return;
+  if (p.invuln > 0 || g.dead || g.starT > 0) return;
+  if (g.shield) { // el escudo aguanta un golpe, sin perder huesos
+    g.shield = false; p.invuln = 1.2; p.hurt = 0.2; emit(g, 'shieldBreak'); return;
+  }
   if (g.rings <= 0) { die(g, 'hit'); return; }
   const n = Math.min(g.rings, 12);
   for (let i = 0; i < n; i++) g.scatter.push({ x: p.x, y: p.y + 0.5, vx: (Math.random() - 0.5) * 12, vy: 4 + Math.random() * 8, life: 1.6 });
@@ -218,6 +243,9 @@ export function stepRun(g, input, dt) {
   p.invuln = Math.max(0, p.invuln - dt);
   p.hurt = Math.max(0, p.hurt - dt);
   g.boostT = Math.max(0, g.boostT - dt);
+  g.starT = Math.max(0, g.starT - dt);
+  g.magnetT = Math.max(0, g.magnetT - dt);
+  if (g.comboT > 0) { g.comboT -= dt; if (g.comboT <= 0) g.combo = 0; }
   const prevX = p.x;
 
   // salto con "buffer" y "coyote"
@@ -243,7 +271,7 @@ export function stepRun(g, input, dt) {
     if (input.down && p.gsp > 4) { if (!p.rolling) emit(g, 'roll'); p.rolling = true; } else if (!input.down || p.gsp <= 3) p.rolling = false;
     p.ball = p.rolling;
     p.gsp -= (p.rolling ? CFG.rollSlope : CFG.slopeG) * Math.sin(a) * dt;
-    const target = cruise(g) + (input.right ? CFG.throttle : 0) - (input.left ? CFG.throttle * 1.6 : 0) + (g.boostT > 0 ? 6 : 0);
+    const target = cruise(g) + (input.right ? CFG.throttle : 0) - (input.left ? CFG.throttle * 1.6 : 0) + (g.boostT > 0 ? 6 : 0) + (g.starT > 0 ? 5 : 0);
     if (p.rolling) p.gsp -= Math.sign(p.gsp) * CFG.rollFriction * dt;
     else if (p.gsp < target) p.gsp = Math.min(target, p.gsp + CFG.accel * dt);
     else p.gsp = Math.max(target, p.gsp - CFG.friction * dt);
@@ -326,9 +354,25 @@ export function stepRun(g, input, dt) {
   }
 
   // ---- huesos ----
+  const reach = g.magnetT > 0 ? CFG.magnetR : 1.2;
   for (const b of w.bones) {
-    if (b.got || Math.abs(b.x - p.x) > 1.2) continue;
+    if (b.got || Math.abs(b.x - p.x) > reach) continue;
+    if (g.magnetT > 0) { // el imán los atrae hacia doggy
+      const dx = p.x - b.x, dy = p.y + 0.45 - b.y, d = Math.hypot(dx, dy);
+      if (d < CFG.magnetR && d > 0.01) { const k = Math.min(1, (22 * dt) / d); b.x += dx * k; b.y += dy * k; }
+    }
     if (Math.hypot(b.x - p.x, b.y - (p.y + 0.45)) < 0.95) { b.got = true; g.rings++; g.collected++; emit(g, 'bone'); }
+  }
+  // ---- ítems ----
+  for (const it of w.items) {
+    if (it.got || Math.abs(it.x - p.x) > 1.5) continue;
+    if (Math.hypot(it.x - p.x, it.y - (p.y + 0.45)) < 1.2) {
+      it.got = true; g.itemsGot++;
+      if (it.kind === 'shield') g.shield = true;
+      else if (it.kind === 'star') { g.starT = CFG.starTime; p.invuln = Math.max(p.invuln, 0); }
+      else g.magnetT = CFG.magnetTime;
+      emit(g, 'item', { kind: it.kind });
+    }
   }
   for (const s of g.scatter) { s.vy -= CFG.g * 0.5 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; }
   g.scatter = g.scatter.filter((s) => s.life > 0);
@@ -342,8 +386,10 @@ export function stepRun(g, input, dt) {
     if (p.loop) continue;
     const dx = e.x - p.x, dy = (e.y + 0.45) - (p.y + 0.45);
     if (Math.hypot(dx, dy) < 0.95) {
-      if (p.ball) {
+      if (p.ball || g.starT > 0) {
         e.alive = false; g.kills++;
+        g.combo = g.comboT > 0 ? g.combo + 1 : 1; g.comboT = CFG.comboWindow; g.bestCombo = Math.max(g.bestCombo, g.combo);
+        if (g.combo >= 2) { const bonus = Math.min(g.combo, CFG.comboMax); g.rings += bonus; g.collected += bonus; emit(g, 'combo', { n: g.combo, bonus }); }
         if (!p.grounded) { p.vy = Math.max(7, Math.abs(p.vy) * 0.8); p.cut = true; }
         emit(g, 'kill');
       } else hurt(g, 'front');
@@ -360,6 +406,6 @@ export function stepRun(g, input, dt) {
     const cut = p.x - 60;
     w.bones = w.bones.filter((b) => b.x > cut); w.enemies = w.enemies.filter((e) => e.x > cut);
     w.decor = w.decor.filter((d) => d.x > cut); w.spikes = w.spikes.filter((s) => s.x > cut);
-    w.springs = w.springs.filter((s) => s.x > cut); w.pads = w.pads.filter((s) => s.x > cut); w.loops = w.loops.filter((l) => l.x > cut);
+    w.items = w.items.filter((i) => i.x > cut); w.springs = w.springs.filter((s) => s.x > cut); w.pads = w.pads.filter((s) => s.x > cut); w.loops = w.loops.filter((l) => l.x > cut);
   }
 }

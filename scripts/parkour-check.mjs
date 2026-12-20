@@ -1,4 +1,4 @@
-import { createRun, stepRun, CFG, KINDS, LANE_W, speedFor, inGap, CHUNK } from '../src/games/parkour/parkour.js';
+import { createRun, stepRun, CFG, KINDS, LANE_W, speedFor, inGap, CHUNK, multFor } from '../src/games/parkour/parkour.js';
 
 let ok = true;
 const check = (name, cond) => { console.log((cond ? 'ok     ' : 'FALLA  ') + name); if (!cond) ok = false; };
@@ -159,6 +159,34 @@ function play(seed, maxS) {
   check('se juntan huesos', run.bonesGot === 1);
 }
 
+
+// 5b) novedades: racha, hueso dorado, imán, escudo, hitos
+{
+  check('el multiplicador sube cada 8 huesos y topa en x5', multFor(0) === 1 && multFor(8) === 2 && multFor(100) === CFG.maxMult);
+  const r = createRun(4); r.nextS = 1e9; r.nextItemS = 1e9;
+  r.bones = Array.from({ length: 9 }, (_, i) => ({ id: i + 1, lane: 0, s: 4 + i * 1.5, y: 0.8, got: false }));
+  const evs = []; for (let i = 0; i < 200; i++) evs.push(...stepRun(r, {}, DT));
+  check('una racha de huesos sube el multiplicador y da más puntos', r.mult === 2 && evs.includes('multUp') && r.bonusPts > 9 * 2);
+  for (let i = 0; i < 120 * 3; i++) stepRun(r, {}, DT);
+  check('la racha se corta si pasa un rato sin huesos', r.combo === 0 && r.mult === 1);
+  const g = createRun(4); g.nextS = 1e9; g.nextItemS = 1e9; g.items = [{ id: 1, kind: 'golden', lane: 0, s: 5, y: 0.8, got: false }];
+  for (let i = 0; i < 300; i++) stepRun(g, {}, DT);
+  check('el hueso dorado vale 5 huesos', g.bonesGot === 5 && g.goldenGot === 1);
+  const m = createRun(4); m.nextS = 1e9; m.nextItemS = 1e9; m.items = [{ id: 1, kind: 'magnet', lane: 0, s: 5, y: 0.8, got: false }];
+  m.bones = [{ id: 2, lane: 1, s: 20, y: 0.8, got: false }, { id: 3, lane: -1, s: 22, y: 1.6, got: false }];
+  for (let i = 0; i < 300; i++) stepRun(m, {}, DT);
+  check('el imán junta huesos de otros carriles', m.bonesGot === 2);
+  const sh = createRun(3); sh.nextS = 1e9; sh.nextItemS = 1e9; sh.shield = true; sh.obstacles = [{ id: 1, kind: 'wall', lane: 0, s: 6, v: 0 }];
+  let se = []; for (let i = 0; i < 300; i++) se.push(...stepRun(sh, {}, DT));
+  check('el escudo aguanta un choque contra una pared (una vez)', sh.alive && !sh.shield && se.includes('shieldBreak'));
+  const ms = createRun(3); ms.nextS = 1e9; ms.nextItemS = 1e9; ms.gap = 6;
+  let me = []; while (ms.s < CFG.milestone + 5) me.push(...stepRun(ms, {}, DT));
+  check('cada 250 m hay un hito que aleja al gato policía', me.includes('milestone') && ms.gap > 8);
+  const it = createRun(21); let seen = new Set();
+  for (let i = 0; i < 30; i++) { it.s += 100; it.alive = true; stepRun(it, {}, 0.0001); for (const x of it.items) seen.add(x.kind); }
+  check('aparecen ítems de los tres tipos (' + [...seen].join(',') + ')', seen.size === 3);
+}
+
 // 6) velocidad y dificultad
 check('la velocidad sube con la distancia', speedFor(0) < speedFor(800) && speedFor(5000) === CFG.vmax);
 
@@ -170,6 +198,8 @@ check('la velocidad sube con la distancia', speedFor(0) < speedFor(800) && speed
   const rng = createRun(1);
   const rr = play(5, 6000);
   check(`a mucha velocidad también se puede (${Math.round(rr.s)} m)`, rr.s > 1500);
+  const gr = { gaps: [{ s0: 30, s1: 36 }] };
+  check('el borde del hueco perdona el largo de doggy (no se cae con el hocico en la calle)', !inGap(gr, 30.5) && !inGap(gr, 35.5) && inGap(gr, 31.5) && inGap(gr, 34.5));
 }
 console.log(ok ? '\nTODO OK' : '\nHAY FALLAS');
 process.exit(ok ? 0 : 1);

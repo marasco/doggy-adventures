@@ -1,4 +1,4 @@
-import { resolveDog, turnDog, moveDog, BODY, generate, resolve, look, isDone, nearestCat, CFG, START, SIZE, DOG_R } from '../src/games/hide-seek/hide.js';
+import { resolveDog, turnDog, moveDog, BODY, generate, resolve, look, isDone, nearestCat, CFG, BONUS, collect, newScore, tickScore, starPoints, findPoints, timeBonus, START, SIZE, DOG_R } from '../src/games/hide-seek/hide.js';
 
 let ok = true;
 const check = (name, cond) => { console.log((cond ? 'ok     ' : 'FALLA  ') + name); if (!cond) ok = false; };
@@ -60,5 +60,31 @@ console.log(`(generar 120 jardines: ${Date.now() - t0} ms)`);
   for (const k of h.cats) look(h, k.x, k.z);
   check('con los 5 encontrados se termina', isDone(h));
 }
+// objetos sueltos, racha y puntos
+{
+  let okItems = true, spread = true;
+  for (let s = 1; s <= 60; s++) {
+    const h = generate(s);
+    if (h.items.length !== BONUS.star + BONUS.lantern + BONUS.fish) okItems = false;
+    for (const it of h.items) {
+      const [rx, rz] = resolve(h.obstacles, it.x, it.z);
+      if (Math.hypot(rx - it.x, rz - it.z) > 1e-3) okItems = false;
+      if (Math.hypot(it.x - START.x, it.z - START.z) < 4) okItems = false;
+      for (const o of h.items) if (o !== it && Math.hypot(o.x - it.x, o.z - it.z) < 4) spread = false;
+    }
+  }
+  check('60 semillas: 11 objetos en lugar libre', okItems);
+  check('los objetos están separados', spread);
+  const h = generate(5), it = h.items[0];
+  check('no agarra lejos', collect(h.items, it.x + 9, it.z) === null);
+  check('agarra una sola vez', collect(h.items, it.x, it.z) === it && collect(h.items, it.x, it.z) === null);
+  const sc = newScore();
+  const a = findPoints(sc); tickScore(sc, 10); const b = findPoints(sc); tickScore(sc, 30); const c = findPoints(sc);
+  check('racha: x1, x2 si es rápido, vuelve a x1 si tardó', a.mult === 1 && b.mult === 2 && c.mult === 1 && sc.maxChain === 2);
+  check('puntos suman', sc.score === 200 + 400 + 200 && starPoints(sc) === BONUS.starScore);
+  check('tope de multiplicador', (() => { const q = newScore(); let m = 0; for (let i = 0; i < 9; i++) m = findPoints(q).mult; return m === BONUS.maxMult; })());
+  check('bonus de tiempo', timeBonus(40) === 400 && timeBonus(999) === 0);
+}
+
 console.log(ok ? '\nTODO OK' : '\nHAY FALLAS');
 process.exit(ok ? 0 : 1);

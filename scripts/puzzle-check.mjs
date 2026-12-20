@@ -1,4 +1,4 @@
-import { CFG, createPuzzle, nearestPiece, dropPiece, slotAt, slotCenter, isComplete, placedCount, pickTemplate, mulberry32, boardRect, TEMPLATE_COUNT } from '../src/games/puzzle/puzzle.js';
+import { CFG, createPuzzle, nearestPiece, dropPiece, slotAt, slotCenter, isComplete, placedCount, pickTemplate, mulberry32, boardRect, TEMPLATE_COUNT, EXTRA, nextStreak, streakBonus, starsFor, pickGolden, spawnBonePos } from '../src/games/puzzle/puzzle.js';
 
 let ok = true;
 const check = (name, cond) => { console.log((cond ? 'ok     ' : 'FALLA  ') + name); if (!cond) ok = false; };
@@ -70,5 +70,23 @@ const check = (name, cond) => { console.log((cond ? 'ok     ' : 'FALLA  ') + nam
   let rng = mulberry32(5), last = -1, repeats = 0; const seen = new Set();
   for (let i = 0; i < 2000; i++) { const t = pickTemplate(last, rng); if (t === last) repeats++; seen.add(t); last = t; }
   check(`nunca repite el dibujo anterior (${TEMPLATE_COUNT} dibujos distintos)`, repeats === 0 && seen.size === TEMPLATE_COUNT);
+}
+// 6) extras: racha, estrellas, pieza dorada y huesos bonus
+{
+  check('la racha arranca en 1 y crece si se pone a tiempo', nextStreak(0, 99) === 1 && nextStreak(1, 3) === 2 && nextStreak(4, EXTRA.streakWindow) === 5);
+  check('la racha se corta si pasa mucho tiempo', nextStreak(4, EXTRA.streakWindow + 0.1) === 1);
+  check('el bonus de racha va de 0 a 4 segundos', streakBonus(1) === 0 && streakBonus(2) === 1 && streakBonus(5) === 4 && streakBonus(12) === 4);
+  check('estrellas por tiempo', starsFor(60) === 3 && starsFor(EXTRA.stars[0]) === 3 && starsFor(200) === 2 && starsFor(EXTRA.stars[1] + 1) === 1);
+  let goldOk = true, boneOk = true;
+  for (let seed = 1; seed <= 100; seed++) {
+    const p = createPuzzle(seed);
+    const r = mulberry32(seed);
+    const id = pickGolden(p, r);
+    if (!p.pieces.some((q) => q.id === id)) goldOk = false;
+    const [x, z] = spawnBonePos(p, { x: 0, z: 0 }, r);
+    if (x < CFG.rug.x0 || x > CFG.rug.x1 || z < CFG.rug.z0 || z > CFG.rug.z1) boneOk = false;
+  }
+  check('la pieza dorada es una pieza del rompecabezas', goldOk);
+  check('los huesos aparecen dentro de la alfombra', boneOk);
 }
 process.exit(ok ? 0 : 1);

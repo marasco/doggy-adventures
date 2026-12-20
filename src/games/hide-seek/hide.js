@@ -194,6 +194,50 @@ function hidingSpots(rng, obs, walk) {
   return spots;
 }
 
+// ---------- novedades: objetos sueltos, racha de hallazgos y puntos ----------
+// estrellas (puntos), linterna (ve más lejos un rato) y pez (flecha hacia el gato más cercano)
+export const BONUS = { star: 8, lantern: 2, fish: 1, reach: 1.7, lanternTime: 9, fishTime: 10, lanternMul: 1.7, starScore: 25, catScore: 200, chainWindow: 25, maxMult: 4 };
+
+function placeItems(rng, obs, walk, cats) {
+  const kinds = [...Array(BONUS.star).fill('star'), ...Array(BONUS.lantern).fill('lantern'), ...Array(BONUS.fish).fill('fish')];
+  const items = [];
+  for (let attempt = 0; attempt < 4000 && items.length < kinds.length; attempt++) {
+    const x = (rng() * 2 - 1) * (hx - 2), z = (rng() * 2 - 1) * (hz - 2);
+    if (!walk.has(x, z)) continue;
+    if (Math.hypot(x - START.x, z - START.z) < 4) continue;
+    if (obs.some((p) => distRect(x, z, rectOf(p)) < 1.1)) continue;
+    if (cats.some((c) => Math.hypot(c.x - x, c.z - z) < 2.5)) continue;
+    if (items.some((i) => Math.hypot(i.x - x, i.z - z) < 4)) continue;
+    items.push({ id: items.length, kind: kinds[items.length], x, z, taken: false });
+  }
+  return items;
+}
+
+// agarra el objeto que esté al alcance (devuelve el objeto o null)
+export function collect(items, x, z, reach = BONUS.reach) {
+  for (const it of items) {
+    if (it.taken || Math.hypot(it.x - x, it.z - z) > reach) continue;
+    it.taken = true;
+    return it;
+  }
+  return null;
+}
+
+export const newScore = () => ({ score: 0, chain: 0, maxChain: 0, sinceFind: 0 });
+export const tickScore = (s, dt) => { s.sinceFind += dt; };
+export function starPoints(s) { s.score += BONUS.starScore; return BONUS.starScore; }
+// hallar un gato: si pasó poco desde el anterior, la racha sube y el premio se multiplica
+export function findPoints(s) {
+  s.chain = s.chain > 0 && s.sinceFind <= BONUS.chainWindow ? s.chain + 1 : 1;
+  s.maxChain = Math.max(s.maxChain, s.chain);
+  const mult = Math.min(BONUS.maxMult, s.chain);
+  const gain = BONUS.catScore * mult;
+  s.score += gain;
+  s.sinceFind = 0;
+  return { gain, mult };
+}
+export const timeBonus = (elapsed) => Math.max(0, Math.round((240 - elapsed) * 2));
+
 export function generate(seed = 1) {
   const rng = mulberry32(seed);
   const theme = THEME_IDS[(rng() * THEME_IDS.length) | 0];
@@ -209,10 +253,12 @@ export function generate(seed = 1) {
       if (chosen.length === CFG.cats) break;
     }
     if (chosen.length < CFG.cats) continue;
+    const items = placeItems(mulberry32(seed ^ 0x51ed27), obs, walk, chosen);
     return {
       seed,
       theme,
       obstacles: obs,
+      items,
       cats: chosen.map((s, i) => ({ id: i, x: s.x, z: s.z, kind: s.kind, yaw: rng() * Math.PI * 2, found: false })),
       found: 0,
       total: CFG.cats,

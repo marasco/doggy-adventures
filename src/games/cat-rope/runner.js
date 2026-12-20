@@ -24,7 +24,20 @@ export const CFG = {
   stunSlow: 0.55, // pérdida máxima de velocidad al tropezar
   knock: 4.2, // el tropezón te hace perder esta distancia de golpe
   invuln: 0.9, // sin poder tropezar de nuevo (para no chocar todo un grupo de gatos)
+  // novedades
+  streakEvery: 5, // cada tantos gatos seguidos sin tropezar: premio (el gordo retrocede y monedas extra)
+  streakPush: 1.4, // metros que se aleja el gato gordo en cada premio
+  maxMult: 4, // multiplicador de monedas por racha: 1 + racha/10, hasta este tope
+  fishHeight: 2.0, // altura de los pescados: se agarran en lo alto del salto
+  fishReach: 1.0, // alcance horizontal
+  fishY: 0.9, // tolerancia vertical
+  fishChance: 0.4, // probabilidad de que un grupo traiga pescado
+  goldChance: 0.18, // de esos, cuántos son dorados
+  fishPush: 1.5, // el pescado común aleja al gato gordo
+  shieldTime: 5, // el pescado dorado te vuelve imparable por tantos segundos
+  closeMargin: 0.35, // pasar a menos de esto por encima de un gato = salto justo
 };
+export const multOfStreak = (streak) => Math.min(CFG.maxMult, 1 + Math.floor(streak / 10));
 
 const lerp = (a, b, k) => a + (b - a) * k;
 
@@ -55,6 +68,11 @@ export function createRun(seed = (Math.random() * 2 ** 31) | 0) {
     nextId: 0,
     nextGroup: 0,
     score: 0, // gatos saltados
+    streak: 0, // gatos seguidos sin tropezar
+    bestStreak: 0,
+    awarded: 0, // última racha premiada
+    shield: 0, // segundos que quedan de imparable
+    items: [], // pescados: { id, x, kind: 'fish' | 'golden', done }
     dead: false,
     rng: mulberry32(seed),
   };
@@ -76,19 +94,29 @@ function spawn(run) {
   for (let i = 0; i < n; i++) {
     run.cats.push({ id: run.nextId++, x: run.nextX + i * sep, speed: catSpeed, group, color, done: false });
   }
+  // a veces un pescado flota sobre el grupo y viaja con él: se agarra en lo alto del salto
+  if (run.rng() < CFG.fishChance) {
+    const kind = run.rng() < CFG.goldChance ? 'golden' : 'fish';
+    run.items.push({ id: run.nextId++, x: run.nextX + ((n - 1) * sep) / 2, speed: catSpeed, kind, done: false });
+  }
   // el próximo grupo llega tantos segundos después como pide la dificultad (siempre alcanza para caer y volver a saltar)
   const rel = lerp(CFG.speedMin, CFG.speedMax, p) + catSpeed;
   const seconds = lerp(0.85, 0.72, p) + run.rng() * lerp(0.6, 0.15, p);
   run.nextX += (n - 1) * sep + rel * seconds;
 }
 
-// input: { jumpPressed }. Devuelve eventos: 'jump', 'land', 'coin', 'stumble', 'caught'.
+// input: { jumpPressed }. Devuelve eventos: 'jump', 'land', 'coin', 'stumble', 'caught',
+// 'smash' (cruzó un gato imparable), 'close' (salto justo), 'streak:N', 'fish', 'golden', 'shield_end'.
 export function stepRun(run, input, dt) {
   const events = [];
   if (run.dead) return events;
   run.t += dt;
   run.stun = Math.max(0, run.stun - dt);
   run.invuln = Math.max(0, run.invuln - dt);
+  if (run.shield > 0) {
+    run.shield = Math.max(0, run.shield - dt);
+    if (run.shield === 0) events.push('shield_end');
+  }
   run.base = lerp(CFG.speedMin, CFG.speedMax, progress(run));
   run.speed = run.base * (1 - CFG.stunSlow * (run.stun / CFG.stunTime));
   run.x += run.speed * dt;
@@ -119,11 +147,17 @@ export function stepRun(run, input, dt) {
     if (c.done) continue;
     if (Math.abs(c.x - run.x) < CFG.dogHalf + CFG.catHalf && run.y < CFG.catHeight - 0.05) {
       c.done = true; // lo atravesó a ras de la soga: no cuenta como salto
-      if (run.invuln <= 0) {
+      if (run.shield > 0) {
+        // imparable: se lleva puesto al gato y suma igual
+        run.score += 1;
+        run.streak += 1;
+        events.push('smash', 'coin');
+      } else if (run.invuln <= 0) {
         c.hit = true;
         run.stun = CFG.stunTime;
         run.invuln = CFG.invuln;
         run.gap -= CFG.knock;
+        run.streak = 0;
         events.push('stumble');
       }
       continue;
@@ -131,9 +165,33 @@ export function stepRun(run, input, dt) {
     if (c.x < run.x) {
       c.done = true; // el perro ya pasó por encima: punto
       run.score += 1;
+      run.streak += 1;
       events.push('coin');
+      if (run.y < CFG.catHeight + CFG.closeMargin) events.push('close');
     }
   }
+  run.bestStreak = Math.max(run.bestStreak, run.streak);
+  if (run.streak === 0) run.awarded = 0;
+  if (run.streak > 0 && run.streak % CFG.streakEvery === 0 && run.streak !== run.awarded) {
+    run.awarded = run.streak;
+    run.gap = Math.min(CFG.maxGap, run.gap + CFG.streakPush);
+    events.push(`streak:${run.streak}`);
+  }
+  for (const f of run.items) {
+    f.x -= f.speed * dt;
+    if (f.done) continue;
+    if (Math.abs(f.x - run.x) < CFG.fishReach && Math.abs(run.y - CFG.fishHeight) < CFG.fishY) {
+      f.done = true;
+      if (f.kind === 'golden') {
+        run.shield = CFG.shieldTime;
+        events.push('golden');
+      } else {
+        run.gap = Math.min(CFG.maxGap, run.gap + CFG.fishPush);
+        events.push('fish');
+      }
+    }
+  }
+  run.items = run.items.filter((f) => f.x > run.x - CFG.cleanup);
   if (run.gap <= CFG.catchGap) {
     run.dead = true;
     events.push('caught');

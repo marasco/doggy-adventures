@@ -1,5 +1,5 @@
 import { VOICE, LINES, lyricAt, parseSyllable } from '../src/games/dog-jackson/vocal.js';
-import { buildChart, createDance, press, update, summary, BPM, STEP, BARS, LENGTH, WINDOWS, FALL, sectionAt } from '../src/games/dog-jackson/dance.js';
+import { buildChart, createDance, press, update, summary, BPM, STEP, BARS, LENGTH, WINDOWS, FALL, sectionAt, activateFever, FEVER_LEN, GOLDEN_EVERY, PERFECT_RUN, RUN_BONUS } from '../src/games/dog-jackson/dance.js';
 
 let ok = true;
 const check = (name, cond) => { console.log((cond ? 'ok     ' : 'FALLA  ') + name); if (!cond) ok = false; };
@@ -42,17 +42,17 @@ function play(offsetFn, skip = () => false) {
   check('el juego termina al final de la canción', g.done);
 }
 {
-  const g = play((n) => 0.1);
-  check('un poco tarde (0,1 s): "genial", no fallo', g.counts.great === notes.length && g.counts.miss === 0);
+  const g = play((n) => 0.2);
+  check('un poco tarde (0,2 s): "genial", no fallo', g.counts.great === notes.length && g.counts.miss === 0);
 }
 {
-  const g = play((n) => 0.15);
-  check('muy tarde (0,15 s): "bien"', g.counts.ok === notes.length);
+  const g = play((n) => 0.3);
+  check('muy tarde (0,3 s): "bien"', g.counts.ok === notes.length);
 }
 {
   const g = createDance([{ t: 5, dir: 1, state: 'wait', judge: null, id: 0 }]);
-  update(g, 5.3);
-  check('una flecha sola tocada 0,3 s tarde ya es un fallo', g.counts.miss === 1 && press(g, 1, 5.3) === null && g.score === 0);
+  update(g, 5.4);
+  check('una flecha sola tocada 0,45 s tarde ya es un fallo', g.counts.miss === 1 && press(g, 1, 5.45) === null && g.score === 0);
 }
 {
   const g = play(() => 0, (n) => n.id % 2 === 0);
@@ -91,5 +91,39 @@ function play(offsetFn, skip = () => false) {
   check('al terminar la frase está toda iluminada', lyricAt(first.end - 0.2).cut === lyricAt(first.end - 0.2).text.length);
   check('no hay letra en la cuenta del principio', lyricAt(0.5) === null);
 }
+// ---- novedades: flechas doradas, fiebre, racha de perfectos y combo completo ----
+{
+  const gold = notes.filter((n) => n.golden).length;
+  check(`hay ${gold} flechas doradas (1 de cada ${GOLDEN_EVERY})`, gold === Math.floor(notes.length / GOLDEN_EVERY) && gold >= 8);
+  const g = play(() => 0);
+  check('jugador perfecto: la racha de perfectos da premios', g.runs === Math.floor(notes.length / PERFECT_RUN) && g.bonus === g.runs * RUN_BONUS);
+  check('jugador perfecto: combo completo', summary(g).fullCombo);
+  const m = play(() => 0, (n) => n.id === 5);
+  check('un fallo quita el combo completo', !summary(m).fullCombo);
+  // la barra de fiebre: se llena, se activa y duplica los puntos
+  const f = createDance(buildChart());
+  check('no se puede activar la fiebre con la barra vacía', !activateFever(f, 0));
+  let i = 0;
+  const hit = () => { const n = f.notes[i++]; update(f, n.t); return press(f, n.dir, n.t); };
+  const plain = f.notes.findIndex((n) => !n.golden);
+  while (f.fever.meter < 1 && i < f.notes.length) hit();
+  check(`la barra se llena con aciertos (${i} flechas)`, f.fever.meter >= 1 && f.events.some((e) => e.name === 'feverReady'));
+  const t0 = f.notes[i - 1].t + 0.1;
+  check('se activa la fiebre y dura ' + FEVER_LEN + ' s', activateFever(f, t0) && f.fever.active && !activateFever(f, t0));
+  const twin = () => { const d = createDance(buildChart()); for (let k = 0; k < 3; k++) { const x = d.notes[k]; update(d, x.t); press(d, x.dir, x.t); } return d; };
+  const A = twin(), B = twin(); B.fever.active = true; B.fever.until = 1e9;
+  const x = A.notes[3]; const a0 = A.score, b0 = B.score;
+  update(A, x.t); press(A, x.dir, x.t); update(B, x.t); press(B, x.dir, x.t);
+  check('con fiebre los puntos valen el doble', !x.golden && B.score - b0 === 2 * (A.score - a0));
+  const dg = createDance(buildChart()); const gi = dg.notes.findIndex((y) => y.golden);
+  for (let k = 0; k < gi; k++) dg.notes[k].state = 'hit';
+  const gn = dg.notes[gi]; const gs = dg.score; update(dg, gn.t); press(dg, gn.dir, gn.t);
+  check('una flecha dorada vale el triple', dg.score - gs === 300 * 3);
+  update(f, t0 + FEVER_LEN + 0.1);
+  check('la fiebre se apaga sola y la barra vuelve a cero', !f.fever.active && f.fever.meter === 0 && f.events.some((e) => e.name === 'feverEnd'));
+  const q = createDance(buildChart()); q.fever.meter = 0.5; const nn = q.notes[0]; update(q, nn.t + 1); 
+  check('un fallo baja la barra', q.fever.meter < 0.5);
+}
+
 console.log(ok ? '\nTODO OK' : '\nHAY FALLAS');
 process.exit(ok ? 0 : 1);

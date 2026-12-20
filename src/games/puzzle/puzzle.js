@@ -162,3 +162,34 @@ export const isComplete = (puzzle) => puzzle.pieces.every((p) => p.state === 'pl
 export function clampToRoom(x, z, cfg = CFG) {
   return [Math.max(-cfg.room.hx, Math.min(cfg.room.hx, x)), Math.max(-cfg.room.hz, Math.min(cfg.room.hz, z))];
 }
+
+// ---------- extras: racha, pieza dorada, huesos bonus y estrellas ----------
+export const EXTRA = {
+  streakWindow: 9, // segundos máximos entre dos piezas bien puestas para mantener la racha
+  goldBonus: 5, // segundos que se descuentan al poner la pieza dorada
+  boneBonus: 3, // segundos que se descuentan al juntar un hueso
+  boneRange: 1.5,
+  boneLife: 12,
+  boneEvery: [9, 15], // cada cuántos segundos aparece un hueso (mín, máx)
+  stars: [150, 270], // 3 estrellas hasta el primer tiempo, 2 hasta el segundo, 1 después
+};
+
+// racha: cuántas piezas seguidas bien puestas (sin errores y a tiempo); `since` = segundos desde la anterior
+export const nextStreak = (prev, since, win = EXTRA.streakWindow) => (prev > 0 && since <= win ? prev + 1 : 1);
+// segundos que descuenta la racha: nada con la primera, 1 s con la segunda... hasta 4 s
+export const streakBonus = (streak) => Math.max(0, Math.min(4, streak - 1));
+export const starsFor = (time, th = EXTRA.stars) => (time <= th[0] ? 3 : time <= th[1] ? 2 : 1);
+export const pickGolden = (puzzle, rng = Math.random) => puzzle.pieces[Math.floor(rng() * puzzle.pieces.length)].id;
+// posición de un hueso bonus: sobre la alfombra, lejos de doggy y de otras piezas
+export function spawnBonePos(puzzle, dog, rng = Math.random, cfg = CFG) {
+  let best = null;
+  let bd = -1;
+  for (let i = 0; i < 12; i++) {
+    const x = cfg.rug.x0 + 1 + rng() * (cfg.rug.x1 - cfg.rug.x0 - 2);
+    const z = cfg.rug.z0 + 1 + rng() * (cfg.rug.z1 - cfg.rug.z0 - 2);
+    let d = Math.hypot(x - dog.x, z - dog.z);
+    for (const p of puzzle.pieces) if (p.state === 'floor') d = Math.min(d, Math.hypot(x - p.x, z - p.z) * 1.5);
+    if (d > bd) { bd = d; best = [x, z]; }
+  }
+  return best;
+}

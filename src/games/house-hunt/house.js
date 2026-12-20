@@ -217,3 +217,52 @@ export function hotness(h, x, z) {
   const d = Math.hypot(c.x - x, c.z - z);
   return { level: d < CFG.hot ? 'hot' : d < CFG.warm ? 'warm' : 'cold', d };
 }
+
+// ---------- novedades: objetos sueltos, combo y puntos ----------
+// huesitos (puntos), rayo turbo (más velocidad) y nariz (flecha hacia el almohadón más cercano)
+export const ITEM_CFG = { bone: 8, turbo: 2, nose: 1, reach: 1.7, minApart: 3.4, comboWindow: 3, turboTime: 6, noseTime: 9, turboMul: 1.45, boneScore: 25, biteScore: 10, ripScore: 100, maxMult: 5 };
+
+// distancia al obstáculo más cercano
+export const clearance = (x, z) => Math.min(...rects.map(([x0, z0, x1, z1]) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1))));
+
+export function pickItems(seed = 1) {
+  const rng = mulberry32((seed * 7919 + 1337) | 0);
+  const kinds = [...Array(ITEM_CFG.bone).fill('bone'), ...Array(ITEM_CFG.turbo).fill('turbo'), ...Array(ITEM_CFG.nose).fill('nose')];
+  const items = [];
+  for (let attempt = 0; attempt < 6000 && items.length < kinds.length; attempt++) {
+    const x = -HALF.x + 1.5 + rng() * (HALF.x * 2 - 3);
+    const z = -HALF.z + 1.5 + rng() * (HALF.z * 2 - 3);
+    if (clearance(x, z) < 1.3) continue; // libre con margen (ni paredes ni muebles ni escondites)
+    if (Math.hypot(x - START.x, z - START.z) < 3) continue;
+    if (items.some((i) => Math.hypot(i.x - x, i.z - z) < ITEM_CFG.minApart)) continue;
+    items.push({ id: items.length, kind: kinds[items.length], x, z, taken: false });
+  }
+  return items;
+}
+
+// agarra el objeto que quede al alcance (devuelve el objeto o null)
+export function collect(items, x, z, reach = ITEM_CFG.reach) {
+  for (const it of items) {
+    if (it.taken || Math.hypot(it.x - x, it.z - z) > reach) continue;
+    it.taken = true;
+    return it;
+  }
+  return null;
+}
+
+export const multOf = (combo) => Math.min(ITEM_CFG.maxMult, 1 + Math.floor(combo / 3));
+export const newScore = () => ({ score: 0, combo: 0, maxCombo: 0, timer: 0 });
+// suma puntos usando el multiplicador actual y alarga la racha; devuelve lo ganado
+export function addPoints(s, base) {
+  const gain = base * multOf(s.combo);
+  s.score += gain;
+  s.combo++;
+  s.maxCombo = Math.max(s.maxCombo, s.combo);
+  s.timer = ITEM_CFG.comboWindow;
+  return gain;
+}
+// la racha se corta si pasa mucho tiempo sin morder ni juntar nada
+export function tickScore(s, dt) {
+  if (s.combo > 0 && (s.timer -= dt) <= 0) { s.combo = 0; s.timer = 0; }
+}
+export const timeBonus = (elapsed) => Math.max(0, Math.round((180 - elapsed) * 3));

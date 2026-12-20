@@ -9,7 +9,9 @@ export const CFG = {
   v0: 16, vmax: 36, accel: 0.014, // velocidad según la distancia
   jumpV: 11.5, gravity: 32, slideTime: 0.65, laneLerp: 18,
   halfW: 0.42, halfL: 0.5, standH: 1.3, slideH: 0.5,
-  carSpeed: 10, fallDeath: -7,
+  carSpeed: 10, fallDeath: -7, edgeGrace: 0.85,
+  comboWindow: 2.2, comboStep: 8, maxMult: 5, // racha de huesos: cada 8 seguidos sube el multiplicador
+  magnetTime: 8, itemEvery: 150, milestone: 250, // imán, ítems cada ~150 m, hito cada 250 m
   gap0: 14, caughtGap: 1.2, stumbleCost: 6, invuln: 1.0, calmTime: 3, // el gato policía que te persigue
 };
 export const speedFor = (s) => Math.min(CFG.vmax, CFG.v0 + s * CFG.accel);
@@ -40,6 +42,8 @@ export function createRun(seed = (Math.random() * 2 ** 31) | 0) {
     obstacles: [], gaps: [], bones: [],
     nextS: 50, id: 0,
     score: 0, bonesGot: 0, alive: true, fell: false, crash: null, mult: 1,
+    rng2: mulberry32(seed ^ 0x9e3779b9), // azar aparte para los ítems: no altera el camino
+    items: [], nextItemS: 90, combo: 0, comboT: 0, bestMult: 1, bonusPts: 0, magnet: 0, shield: false, milestones: 0,
   };
 }
 
@@ -134,7 +138,23 @@ function generate(run) {
   run.nextS = s + len + v * react + 3;
 }
 
-export const inGap = (run, s) => run.gaps.some((g) => s > g.s0 + 0.3 && s < g.s1 - 0.3);
+export const multFor = (combo) => Math.min(CFG.maxMult, 1 + Math.floor(combo / CFG.comboStep));
+
+// ítems especiales: hueso dorado, imán y escudo, sueltos por el camino en un carril libre
+function spawnItems(run) {
+  while (run.nextItemS < run.s + 150) {
+    const s = run.nextItemS;
+    const r = run.rng2();
+    const kind = r < 0.4 ? 'golden' : r < 0.7 ? 'magnet' : 'shield';
+    const lanes = [-1, 0, 1].sort(() => run.rng2() - 0.5);
+    const lane = lanes.find((l) => !run.obstacles.some((o) => o.lane === l && o.s < s + 4 && o.s + KINDS[o.kind].len > s - 4 - (o.kind === 'car' ? 30 : 0)) && !run.gaps.some((g) => s > g.s0 - 3 && s < g.s1 + 3));
+    if (lane !== undefined) run.items.push({ id: run.id++, kind, lane, s, y: 0.8, got: false });
+    run.nextItemS = s + CFG.itemEvery * (0.7 + run.rng2() * 0.6);
+  }
+}
+
+// doggy es largo: el hueco cuenta desde que se le va el cuerpo entero (no solo el centro), así no te caés con el hocico todavía en la calle
+export const inGap = (run, s) => run.gaps.some((g) => s > g.s0 + CFG.edgeGrace && s < g.s1 - CFG.edgeGrace);
 
 const overlap = (a0, a1, b0, b1) => a0 < b1 && a1 > b0;
 
@@ -184,9 +204,13 @@ export function stepRun(run, input, dt) {
     if (o.hit || o.s > run.s + 3 || o.s + k.len < run.s - 3) continue;
     const lx = o.lane * LANE_W;
     if (overlap(px0, px1, lx - 1.15, lx + 1.15) && overlap(run.s - CFG.halfL, run.s + CFG.halfL, o.s, o.s + k.len) && overlap(run.y, run.y + ph, k.y0, k.y1)) {
+      if (run.shield && !o.hit) { // el escudo absorbe el golpe y rompe lo que tenías enfrente
+        run.shield = false; run.invuln = CFG.invuln * 1.5; o.hit = true; run.lastHit = o; events.push('shieldBreak'); continue;
+      }
+      if (o.hit) continue;
       if (o.kind === 'wall' || o.kind === 'car') { run.alive = false; run.crash = o; events.push('crash'); return events; }
       if (run.invuln <= 0) { // tropezón con una valla, un cajón o una barra: el gato policía se acerca
-        run.gap -= CFG.stumbleCost; run.invuln = CFG.invuln; run.calm = 0; o.hit = true; run.lastHit = o; events.push('stumble');
+        run.gap -= CFG.stumbleCost; run.invuln = CFG.invuln; run.calm = 0; run.combo = 0; run.comboT = 0; run.mult = 1; o.hit = true; run.lastHit = o; events.push('stumble');
       }
     }
   }
@@ -197,16 +221,50 @@ export function stepRun(run, input, dt) {
   if (run.calm > CFG.calmTime) run.gap = Math.min(CFG.gap0 + 2, run.gap + 0.5 * dt);
   else run.gap -= (0.15 + diffNow * 0.35) * dt;
   if (run.gap <= CFG.caughtGap) { run.alive = false; run.caught = true; events.push('caught'); return events; }
-  // huesos
+  // la racha se corta si pasa mucho sin juntar huesos
+  if (run.combo > 0) { run.comboT -= dt; if (run.comboT <= 0) { run.combo = 0; run.mult = 1; events.push('comboEnd'); } }
+  run.magnet = Math.max(0, run.magnet - dt);
+  // huesos (con el imán se juntan los de alrededor, de cualquier carril)
+  const mg = run.magnet > 0;
   for (const b of run.bones) {
     if (b.got) continue;
-    if (Math.abs(b.s - run.s) < 1.0 && Math.abs(b.lane * LANE_W - run.x) < 1.3 && b.y > run.y - 0.4 && b.y < run.y + ph + 0.4) {
-      b.got = true; run.bonesGot++; run.gap = Math.min(CFG.gap0 + 2, run.gap + 0.4); events.push('bone');
+    const near = mg ? Math.abs(b.s - run.s) < 5 && Math.abs(b.lane * LANE_W - run.x) < LANE_W * 2.2
+      : Math.abs(b.s - run.s) < 1.0 && Math.abs(b.lane * LANE_W - run.x) < 1.3 && b.y > run.y - 0.4 && b.y < run.y + ph + 0.4;
+    if (near) {
+      b.got = true; run.bonesGot++; run.gap = Math.min(CFG.gap0 + 2, run.gap + 0.4);
+      run.combo++; run.comboT = CFG.comboWindow;
+      const m = multFor(run.combo);
+      if (m > run.mult) events.push('multUp');
+      run.mult = m; run.bestMult = Math.max(run.bestMult, m);
+      run.bonusPts += 2 * m; events.push('bone');
     }
   }
-  run.score = Math.floor(run.s / 4) + run.bonesGot * 2;
+  // ítems
+  for (const it of run.items) {
+    if (it.got) continue;
+    if (Math.abs(it.s - run.s) < 1.2 && Math.abs(it.lane * LANE_W - run.x) < 1.4 && it.y > run.y - 0.5 && it.y < run.y + ph + 0.5) {
+      it.got = true; run.lastItem = it;
+      if (it.kind === 'golden') {
+        run.bonesGot += 5; run.bonusPts += 10 * run.mult; run.gap = Math.min(CFG.gap0 + 2, run.gap + 2);
+        run.combo += 3; run.comboT = CFG.comboWindow; const m = multFor(run.combo);
+        if (m > run.mult) events.push('multUp');
+        run.mult = m; run.bestMult = Math.max(run.bestMult, m);
+        run.goldenGot = (run.goldenGot || 0) + 1;
+      } else if (it.kind === 'magnet') run.magnet = CFG.magnetTime;
+      else run.shield = true;
+      events.push('item');
+    }
+  }
+  // hitos de distancia: el gato policía se queda atrás
+  if (Math.floor(run.s / CFG.milestone) > run.milestones) {
+    run.milestones = Math.floor(run.s / CFG.milestone);
+    run.gap = Math.min(CFG.gap0 + 2, run.gap + 3); run.bonusPts += 10; events.push('milestone');
+  }
+  run.score = Math.floor(run.s / 4) + run.bonusPts;
   // generar más camino por delante y limpiar lo que quedó atrás
   while (run.nextS < run.s + 160) generate(run);
+  spawnItems(run);
+  run.items = run.items.filter((i) => i.s > run.s - 20);
   run.obstacles = run.obstacles.filter((o) => o.s + KINDS[o.kind].len > run.s - 20);
   run.bones = run.bones.filter((b) => b.s > run.s - 20);
   run.gaps = run.gaps.filter((g) => g.s1 > run.s - 30);

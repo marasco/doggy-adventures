@@ -65,13 +65,72 @@ export function createLava() {
 }
 
 // Sube la lava dt segundos. `score` = edificios alcanzados, `dogY` = altura del perro.
-export function stepLava(lava, dogY, score, dt) {
+export function stepLava(lava, dogY, score, dt, mult = 1) {
   const p = 1 - Math.exp(-score / CFG.lavaRamp);
   let speed = lerp(CFG.lavaSpeedMin, CFG.lavaSpeedMax, p);
   const lead = dogY - lava.y;
   if (lead > CFG.maxLead) speed += (lead - CFG.maxLead) * CFG.catchUp;
+  speed *= mult; // el hielo la frena
   lava.speed = speed;
   lava.y += speed * dt;
 }
 
 export const burned = (lava, dogY) => dogY < lava.y - CFG.burnMargin;
+
+// ---------- novedades: ítems, racha e hitos (lógica pura) ----------
+export const FX = {
+  iceTime: 6, // segundos que dura el hielo
+  iceMult: 0.2, // la lava sube a esta fracción de su velocidad con hielo
+  waterDrop: 3.5, // metros que baja la lava con un balde de agua
+  boneCoins: 3,
+  comboWindow: 4, // segundos entre edificios nuevos para mantener la racha
+  comboEvery: 3, // cada tantos edificios seguidos sube el multiplicador
+  comboMax: 5,
+  milestoneEvery: 10,
+  milestoneCoins: 5,
+  pickChance: 0.22,
+};
+
+function hash(seed, i) {
+  let h = Math.imul(seed ^ Math.imul(i + 1, 0x9e3779b1), 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+// Ítem que hay sobre el techo del edificio i (o null). Determinista por semilla.
+export function pickupFor(seed, i) {
+  if (i < 2) return null;
+  if (hash(seed, i) > FX.pickChance) return null;
+  const r = hash(seed ^ 0x51ed, i);
+  return r < 0.55 ? 'bone' : r < 0.8 ? 'ice' : 'water';
+}
+
+export function createCombo() {
+  return { streak: 0, last: -999 };
+}
+
+export const comboMult = (combo) => Math.min(FX.comboMax, 1 + Math.floor(combo.streak / FX.comboEvery));
+
+// Llegaste a un edificio nuevo en el instante t: devuelve las monedas que corresponden.
+export function comboHit(combo, t) {
+  combo.streak = t - combo.last <= FX.comboWindow ? combo.streak + 1 : 1;
+  combo.last = t;
+  return comboMult(combo);
+}
+
+export const comboAlive = (combo, t) => combo.streak > 0 && t - combo.last <= FX.comboWindow;
+
+// Aplica un ítem. Devuelve las monedas que da.
+export function applyPickup(kind, lava, fx) {
+  if (kind === 'ice') {
+    fx.ice = FX.iceTime;
+    return 0;
+  }
+  if (kind === 'water') {
+    lava.y -= FX.waterDrop;
+    return 0;
+  }
+  return FX.boneCoins;
+}
